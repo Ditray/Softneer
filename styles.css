@@ -127,6 +127,8 @@ h3 { font-size: 14px; }
   background: transparent; color: var(--ink); font: 13px var(--mono);
 }
 .field-shell select { font: 12px var(--sans); }
+.field-shell textarea { width: 100%; min-height: 150px; padding: 9px; resize: vertical; border: 0; outline: 0; background: transparent; color: inherit; font: 12px/1.55 var(--mono); }
+.detail-heading { margin: 18px 0 6px; font-size: 13px; }
 .field-shell span { padding-right: 8px; white-space: nowrap; font: 10px var(--mono); color: var(--subtle); }
 .form-note { margin: 12px 0 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
 .form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }

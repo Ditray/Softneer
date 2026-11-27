@@ -5,7 +5,8 @@
   const CAD = window.SoftneerCAD;
   const { tools: baseTools, articles } = window.SoftneerContent;
   const advanced = window.SoftneerAdvanced.tools;
-  const tools = { ...baseTools, ...advanced };
+  const tools = { ...baseTools, ...advanced, ...window.SoftneerTransmission };
+  const spectrum = window.SoftneerSpectrum;
   const Draw = window.SoftneerDraw;
   const main = document.getElementById('main');
   const nav = document.getElementById('navigation');
@@ -66,7 +67,8 @@
   };
 
   const groups = [
-    ['Системы передач', ['gearbox', 'gear', 'helical', 'tooth', 'shaft', 'bearing', 'spline', 'fatigue']],
+    ['Системы передач', ['gearbox', 'planetary', 'gear', 'helical', 'bevel', 'sizing', 'tooth', 'mesherror', 'spectrum', 'shaft', 'bearing', 'roller', 'fatigue']],
+    ['Соединения', ['bolt', 'spline']],
     ['Допуски и посадки', ['fits', 'stack']],
     ['Гидравлика', ['pipeline', 'pump', 'hydrostat', 'orifice', 'venturi', 'slit', 'bend', 'hammer', 'hydrodrive', 'hydraulic', 'turbine', 'converter']],
     ['Моделирование', ['motion']],
@@ -145,9 +147,10 @@
     const id = rowIndex === undefined ? `field-${def.key}` : `field-${rowIndex}-${def.key}`;
     const label = rowIndex === undefined ? def.label : `${rowLabel}, строка ${rowIndex + 1}`;
     const prop = `id="${id}" name="${text(def.key)}"${rowIndex === undefined ? '' : ` aria-label="${text(label)}" data-row="${rowIndex}"`}`;
-    const input = def.options
+    let input = def.options
       ? `<select ${prop}>${def.options.map(([key, name]) => `<option value="${text(key)}"${String(key) === String(value) ? ' selected' : ''}>${text(name)}</option>`).join('')}</select>`
       : `<input ${prop} type="text" inputmode="decimal" value="${text(value)}" autocomplete="off" spellcheck="false">`;
+    if (def.multiline) input = `<textarea ${prop} spellcheck="false" maxlength="${spectrum.maxTextLength}">${text(value)}</textarea>`;
     const shell = `<div class="field-shell">${input}${def.unit ? `<span>${text(def.unit)}</span>` : ''}</div>`;
     return rowIndex === undefined
       ? `<div class="field${def.wide ? ' form-wide' : ''}"${def.mode ? ` data-mode="${def.mode}" data-mode-key="${def.modeKey || 'mode'}"` : ''}><label for="${id}">${text(label)}</label>${shell}</div>`
@@ -168,7 +171,7 @@
   }
 
   function plotControls(id) {
-    if (id === 'gear') {
+    if (id === 'gear' || id === 'helical') {
       return {
         top: tabButtons([['pair', 'Пара'], ['pinion', 'Шестерня'], ['wheel', 'Колесо']], 'pair', 'gear-view'),
         bottom: `<div class="legend"><span><i></i>Шестерня</span><span><i></i>Колесо</span><span><i></i>Основные окружности</span></div>
@@ -181,7 +184,8 @@
         <input type="range" id="motion-angle" min="0" max="360" step="1" value="45" aria-label="Угол кривошипа">
         <output id="motion-degrees" for="motion-angle">45°</output></div>` };
     }
-    return { top: '', bottom: '' };
+    const views = tools[id].views;
+    return { top: views ? tabButtons(views, views[0][0], 'chart-view') : '', bottom: '' };
   }
 
   function sectionHeading(icon, title) { return `<h2>${mark(icon)}${title}</h2>`; }
@@ -194,8 +198,9 @@
     if (tool.rows && !validRowCount(raw.rows, tool.rows)) raw.rows = defaults.rows;
     const [plotTitle, plotCaption] = tool.plot || captions[id];
     const controls = plotControls(id);
-    const actions = tool.actions || (id === 'gear' ? [['strength-transfer', 'Прочность зубьев', 'gear']] : []);
-    state = { id, tool, raw, view: 'pair', theta: 45, playing: false };
+    const actions = [...(tool.actions || (id === 'gear' ? [['strength-transfer', 'Прочность зубьев', 'gear']] : []))];
+    if (id === 'gear' || id === 'helical') actions.push(['mesh-transfer', 'Волнистость зубьев', 'activity']);
+    state = { id, tool, raw, view: tool.views?.[0]?.[0] ?? 'pair', theta: 45, playing: false };
     main.innerHTML = `<div class="page">
       ${pageHeader(tool, tool.subtitle, button('report', 'Скачать отчёт', 'download'))}
       <div class="metrics" id="metrics" aria-label="Основные результаты"></div>
@@ -206,11 +211,13 @@
           <div class="panel-body">
             <form id="parameters" novalidate>
               <div class="form-grid">${tool.fields.map(def => field(def, raw[def.key])).join('')}</div>
+              ${tool.fileField ? `<div class="form-actions">${button('series-open', 'Открыть CSV', 'upload')}<input id="series-file" type="file" accept=".csv,.tsv,.txt,text/plain,text/csv" hidden></div>` : ''}
               ${id === 'pump' ? '<div class="linked-note" id="linked-note" hidden></div>' : ''}
               ${tool.rows ? `<div id="row-editor">${rowMarkup()}</div>` : ''}
               <p class="form-note">${tool.note}</p>
               <div class="form-actions"><button class="button primary" type="submit">${mark('activity')}Рассчитать</button>
                 ${id === 'gearbox' ? '<select class="button" id="transfer-stage" aria-label="Ступень для передачи данных"></select>' : ''}
+                ${id === 'sizing' ? '<select class="button" id="transfer-candidate" aria-label="Вариант для передачи данных"></select>' : ''}
                 ${actions.map(([action, label, icon]) => button(action, label, icon, 'transfer-button')).join('')}</div>
             </form>
             <div class="notice" id="calc-notice" role="status"></div>
@@ -242,6 +249,7 @@
   }
 
   function parseField(value, def) {
+    if (def.multiline) return String(value ?? '');
     if (def.options) return def.options.find(([option]) => String(option) === String(value))?.[0];
     const str = String(value ?? '').trim().replace(/\s/g, '').replace(',', '.').replace('−', '-');
     if (!str || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(str)) return NaN;
@@ -284,7 +292,7 @@
       error = failure.message || 'Проверьте параметры.';
     }
     const warnings = [...(result?.warnings || [])];
-    if (result && id === 'gear') {
+    if (result && (id === 'gear' || id === 'helical')) {
       for (const key of ['pinion', 'wheel']) {
         try {
           profiles[key] = E.gearOutline(result[key], result.alpha);
@@ -340,8 +348,9 @@
 
   function detailsMarkup(id, r, input) {
     if (state.tool.detail) {
-      const grid = state.tool.detail(r, input);
-      return table(grid.headings, grid.rows);
+      const detail = state.tool.detail(r, input);
+      return (Array.isArray(detail) ? detail : [detail]).map(grid =>
+        `${grid.title ? `<h3 class="detail-heading">${text(grid.title)}</h3>` : ''}${table(grid.headings, grid.rows)}`).join('');
     }
     switch (id) {
       case 'gear': {
@@ -382,24 +391,29 @@
   function redrawPlot() {
     const canvas = document.getElementById('plot');
     if (!canvas || !state.tool) return;
-    if (state.result && state.tool.chart) Draw.chart(canvas, state.tool.chart(state.result, state.input));
-    else Draw.plot(canvas, state.id, state.result, state.input, state);
+    const chart = state.result && state.tool.chart?.(state.result, state.input, state.view);
+    if (chart) Draw.chart(canvas, chart);
+    else Draw.plot(canvas, state.id, state.result, state.input, { ...state, emptyPlot: Boolean(state.result && state.tool.chart) });
+  }
+
+  function updatePicker(id, count, label) {
+    const picker = main.querySelector(id);
+    if (!picker) return;
+    picker.disabled = count === 0;
+    if (picker.options.length === count) return;
+    const prior = Number(picker.value);
+    picker.replaceChildren(...Array.from({ length: count }, (_, i) => new Option(`${label} ${i + 1}`, i + 1)));
+    if (count) picker.value = Math.min(prior || (id === '#transfer-stage' ? count : 1), count);
   }
 
   function updateButtons() {
     const report = main.querySelector('[data-action=report]');
     if (report) report.disabled = !state.result;
     main.querySelectorAll('.transfer-button').forEach(button => { button.disabled = !state.result; });
-    const stage = main.querySelector('#transfer-stage');
-    if (stage) {
-      const count = state.result?.stages.length ?? 0;
-      stage.disabled = count === 0;
-      if (stage.options.length !== count) {
-        const prior = Number(stage.value);
-        stage.replaceChildren(...Array.from({ length: count }, (_, i) => new Option(`Ступень ${i + 1}`, i + 1)));
-        if (count > 0) stage.value = Math.min(prior || count, count);
-      }
-    }
+    updatePicker('#transfer-stage', state.result?.stages?.length ?? 0, 'Ступень');
+    updatePicker('#transfer-candidate', state.result?.candidates?.length ?? 0, 'Вариант');
+    const sizing = main.querySelector('[data-action=sizing-transfer]');
+    if (sizing) sizing.disabled = !state.result?.candidates?.length;
     const dxf = main.querySelector('[data-action=dxf]');
     if (dxf) dxf.disabled = state.view === 'pair' ? !state.profiles.pinion || !state.profiles.wheel : !state.profiles[state.view];
   }
@@ -425,14 +439,14 @@
   function projectFields(definitions, data, defaults) {
     return Object.fromEntries(definitions.map(def => {
       const raw = data[def.key];
-      const allowed = (typeof raw === 'string' && raw.length <= 120) || Number.isFinite(raw);
+      const allowed = (typeof raw === 'string' && raw.length <= (def.multiline ? spectrum.maxTextLength : 120)) || Number.isFinite(raw);
       return [def.key, allowed ? raw : defaults[def.key]];
     }));
   }
 
   async function importProject(file) {
     try {
-      if (file.size > 256 * 1024) throw new Error('Файл проекта превышает 256 КБ.');
+      if (file.size > 8 * 1024 * 1024) throw new Error('Файл проекта превышает 8 МБ.');
       const data = JSON.parse(await file.text());
       if (!data || data.format !== 'softneer-project' || data.version !== 1 || !data.calculations || typeof data.calculations !== 'object') {
         throw new Error('Выберите файл расчётов Softneer формата 1.');
@@ -469,7 +483,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '0.2.0', versionMethod: 1, module: id, name: tool.name,
+      version: '0.3.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       input,
       inputUnits: Object.fromEntries(tool.fields.filter(item => item.unit && item.key in input).map(item => [item.key, item.unit])),
@@ -485,8 +499,9 @@
   function exportDxf() {
     if (!state.result) return;
     const { view, profiles, result } = state;
-    const filename = `softneer-${view}-z${result.pinion.z}-${result.wheel.z}.dxf`;
-    const outlineName = 'Softneer reference involute, simplified transition';
+    const section = state.id === 'helical' ? 'helical-' : '';
+    const filename = `softneer-${section}${view}-z${result.pinion.z}-${result.wheel.z}.dxf`;
+    const outlineName = 'Softneer transverse reference involute, simplified root transition';
     if (view === 'pair') {
       if (!profiles.pinion || !profiles.wheel) return;
       const angle = Math.PI - Math.PI / result.wheel.z;
@@ -740,10 +755,16 @@
       case 'dxf': exportDxf(); break;
       case 'strength-transfer':
       case 'shaft-transfer':
-      case 'pump-transfer': transfer(action); break;
+      case 'pump-transfer':
+      case 'mesh-transfer':
+      case 'sizing-transfer':
+      case 'spectrum-strength': transfer(action); break;
+      case 'series-open': main.querySelector('#series-file').click(); break;
+      case 'spectrum-csv': exportSpectrum(); break;
+      case 'chart-view':
       case 'gear-view':
         state.view = value;
-        main.querySelectorAll('[data-action=gear-view]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === control)));
+        main.querySelectorAll(`[data-action=${action}]`).forEach(tab => tab.setAttribute('aria-pressed', String(tab === control)));
         updateButtons();
         redrawPlot();
         break;
@@ -785,6 +806,40 @@
 
   function transfer(action) {
     if (!state.result) return;
+    if (action === 'sizing-transfer') {
+      const index = Number(main.querySelector('#transfer-candidate').value) - 1;
+      const candidate = state.result.candidates[index];
+      if (!candidate) return;
+      write('helical', candidate.input);
+      location.hash = 'helical';
+      announce('Выбранный вариант открыт в расчёте геометрии');
+      return;
+    }
+    if (action === 'mesh-transfer') {
+      const { contact, ft, fr, wheel } = state.result;
+      if (contact < 1 || contact > 4 || ft <= 0) {
+        announce('Для оценки волнистости задайте ненулевую нагрузку и торцовое перекрытие от 1 до 4');
+        return;
+      }
+      write('mesherror', { ...defaultInput(tools.mesherror), ...read('mesherror'),
+        ratio: contact, force: Math.hypot(ft, fr), radius: wheel.base });
+      location.hash = 'mesherror';
+      announce('Перекрытие и нагрузка переданы. Проверьте жёсткость и волнистость.');
+      return;
+    }
+    if (action === 'spectrum-strength') {
+      const tooth = { ...defaultInput(tools.tooth), ...read('tooth') };
+      const diameter = parseField(tooth.diameter, { key: 'diameter' });
+      const ft = 2000 * state.result.peak / diameter;
+      if (!Number.isFinite(ft) || ft < 0.001 || ft > 1e9) {
+        announce('Проверьте делительный диаметр в расчёте зубьев и пиковый момент');
+        return;
+      }
+      write('tooth', { ...tooth, ft });
+      location.hash = 'tooth';
+      announce('Сила вычислена из пика момента по делительному диаметру шестерни');
+      return;
+    }
     if (action === 'pump-transfer') {
       const { density, viscosity, staticHead, rows } = state.input;
       write('pump', { ...defaultInput(tools.pump), ...read('pump'), density, staticHead,
@@ -818,6 +873,36 @@
     announce('Нагрузка приложена в середине вала. Уточните координату и знаки сил.');
   }
 
+  function exportSpectrum() {
+    if (!state.result || state.id !== 'spectrum') return;
+    const { duty, cycleBins } = state.result;
+    const rows = [
+      ['вид', 'мин_Нм', 'макс_Нм', 'сек_при_T_плюс', 'сек_при_T_минус', 'обороты', 'циклы', 'реверсы', 'повреждение'],
+      ...duty.map(v => ['рабочий', v.min, v.max, v.forwards, v.backwards, v.revolutions, '', '', '']),
+      ...cycleBins.map(v => ['Rainflow', v.min, v.max, '', '', '', v.count, v.reversing, v.damage])
+    ];
+    download('\ufeff' + rows.map(row => row.map(value => String(value).replace('.', ',')).join(';')).join('\r\n'),
+      'softneer-spectrum.csv', 'text/csv;charset=utf-8');
+  }
+
+  async function importSeries(file) {
+    const current = state;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('Размер CSV превышает 2 МБ.');
+      const csv = await file.text();
+      const points = spectrum.parseSeries(csv);
+      if (current !== state) return;
+      const key = state.tool.fileField;
+      main.querySelector(`#field-${key}`).value = csv;
+      state.raw[key] = csv;
+      write(state.id, state.raw);
+      evaluate();
+      announce(`Загружено отсчётов — ${points.length}`);
+    } catch (error) {
+      if (current === state) announce(error.message);
+    }
+  }
+
   main.addEventListener('click', event => {
     const control = event.target.closest('[data-action]');
     if (control) handleAction(control);
@@ -841,6 +926,11 @@
   });
 
   main.addEventListener('change', event => {
+    if (event.target.id === 'series-file') {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) importSeries(file);
+    }
     if (event.target.id === 'step-input') {
       const files = [...event.target.files];
       event.target.value = '';

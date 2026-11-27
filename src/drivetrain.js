@@ -51,9 +51,10 @@
       const tip = radius + mn * (1 + shift - shortening);
       const root = radius + mn * (shift - 1.25);
       check(root > 0 && tip > Math.max(root, base), 'Проверьте смещение и рабочую высоту зуба.');
-      const halfTip = (Math.PI / 2 + 2 * shift * Math.tan(aN)) / z + involute(at) - involute(Math.acos(base / tip));
+      const halfThickness = (Math.PI / 2 + 2 * shift * Math.tan(aN)) / z;
+      const halfTip = halfThickness + involute(at) - involute(Math.acos(base / tip));
       check(halfTip > 0, 'Вершина одного из зубьев заострена. Измените смещения.');
-      return { z, radius, base, tip, root, tipThickness: 2 * tip * halfTip, working: center * z / (z1 + z2) };
+      return { z, radius, base, tip, root, halfThickness, tipThickness: 2 * tip * halfTip, working: center * z / (z1 + z2) };
     }
     const pinion = gear(z1, x1);
     const wheel = gear(z2, x2);
@@ -68,7 +69,7 @@
     if (length1 > center * Math.sin(working) || length2 > center * Math.sin(working)) warnings.push('Линия контакта выходит ниже основной окружности. Проверьте интерференцию.');
     if (contact + faceContact < 1) warnings.push('Суммарное перекрытие меньше 1.');
     if ([pinion, wheel].some(g => g.tipThickness < .25 * mn)) warnings.push('Торцовая толщина вершины меньше 0,25mₙ. Проверьте требование к технологической толщине.');
-    return { pinion, wheel, mt, referenceCenter, center, ratio, contact, faceContact,
+    return { pinion, wheel, mt, referenceCenter, center, ratio, contact, faceContact, alpha: at,
       transverseAngle: at * 180 / Math.PI, workingAngle: working * 180 / Math.PI,
       workingHelix: workingBeta * 180 / Math.PI,
       ft, ftReference: torque * 1000 / pinion.radius, fr: ft * Math.tan(working), fa: ft * Math.tan(workingBeta),

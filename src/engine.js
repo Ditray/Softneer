@@ -52,9 +52,9 @@
       outputRpm: rpm / ratio, pitchSpeed: TAU * pinion.radius * rpm / 60000, warnings };
   }
 
-  function gearOutline({ z, base, tip, root: rootRadius }, alpha) {
+  function gearOutline({ z, base, tip, root: rootRadius, halfThickness }, alpha) {
     const pitch = TAU / z;
-    const halfAtPitch = pitch / 4;
+    const halfAtPitch = halfThickness ?? pitch / 4;
     const flankAngle = radius => {
       const pressure = Math.acos(Math.min(1, base / radius));
       return halfAtPitch + inv(alpha) - inv(pressure);

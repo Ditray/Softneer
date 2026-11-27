@@ -125,7 +125,7 @@
     const x2 = offset + center * scale;
     drawGear(pinion, profiles.pinion, x1, 0, orange);
     drawGear(wheel, profiles.wheel, x2, Math.PI - Math.PI / wheel.z, blue);
-    const pitchX = x1 + pinion.radius * scale;
+    const pitchX = x1 + (pinion.working ?? pinion.radius) * scale;
     circle(ctx, pitchX, y, 3, orange, [], orange);
     dimension(ctx, x1, x2, height - 19, y + maxRadius * scale + 4, `a = ${fmt(center)} мм`);
     label(ctx, `z₁ = ${pinion.z}`, x1, 31, orange, 'center');
@@ -270,12 +270,13 @@
 
   function plot(canvas, id, result, input, options = {}) {
     drawCanvas(canvas, (ctx, w, h) => {
-      if (!result) {
-        label(ctx, 'Проверьте входные параметры', w / 2, h / 2, ink, 'center');
+      if (!result || options.emptyPlot) {
+        label(ctx, options.emptyPlot ? 'Подходящие варианты не найдены' : 'Проверьте входные параметры', w / 2, h / 2, ink, 'center');
         return;
       }
       switch (id) {
-        case 'gear': gearPlot(ctx, w, h, result, options.view, options.profiles); break;
+        case 'gear':
+        case 'helical': gearPlot(ctx, w, h, result, options.view, options.profiles); break;
         case 'fits': intervalPlot(ctx, w, h, [
           { name: 'Отверстие', lo: result.hole[0], hi: result.hole[1], color: blue },
           { name: 'Вал', lo: result.shaft[0], hi: result.shaft[1], color: orange }

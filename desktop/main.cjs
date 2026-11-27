@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const origin = 'softneer://app';
 const resources = new Map([
   ['/index.html', 'text/html'], ['/styles.css', 'text/css'],
-  ...['engine', 'hydro', 'drivetrain', 'cad', 'content', 'advanced', 'draw', 'app']
+  ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'draw', 'app']
     .map(name => [`/src/${name}.js`, 'text/javascript'])
 ]);
 
