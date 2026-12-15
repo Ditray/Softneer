@@ -29,6 +29,9 @@ jobs:
         run: |
           .\scripts\windows-release.ps1 -OutDir .\build
           $setup = (Get-Item .\build\*-Setup-x64.exe).FullName
+          # Keep the test registry, installer and shell shortcut checks on the same long path.
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
           .\installer\smoke.ps1 -Setup $setup
       - name: Test the packaged desktop application
         run: |

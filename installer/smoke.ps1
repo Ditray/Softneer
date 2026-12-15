@@ -4,7 +4,8 @@ param([Parameter(Mandatory=$true)][string]$Setup, [switch]$Launch)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $id = [Guid]::NewGuid().ToString('N')
-$root = Join-Path $env:TEMP ('SoftneerTest-' + $id)
+# Match the installer, including when TMP and TEMP differ or use 8.3 aliases.
+$root = Join-Path ([IO.Path]::GetTempPath()) ('SoftneerTest-' + $id)
 $key = 'HKCU:\Software\SoftneerTest-' + $id
 $target = Join-Path $root 'Softneer'
 $setupCopy = Join-Path $root 'Setup.exe'
@@ -52,7 +53,12 @@ try {
     Assert-SoftneerTest ((Get-ItemProperty -LiteralPath $key).DisplayVersion -eq '0.5.0') 'Registration'
     $shell = New-Object -ComObject WScript.Shell
     foreach ($link in @($desktop, $menu)) {
-        Assert-SoftneerTest ((Test-Path $link) -and ($shell.CreateShortcut($link).TargetPath -eq $main)) 'Shortcut target'
+        if (!(Test-Path -LiteralPath $link)) { throw "Shortcut missing: $link" }
+        $actual = $shell.CreateShortcut($link).TargetPath
+        $destination = (Get-Item -LiteralPath $actual).FullName
+        $expected = (Get-Item -LiteralPath $main).FullName
+        if ($destination -ne $expected) { throw "Shortcut points to $destination instead of $expected" }
+        Write-Output "PASS Shortcut target $link"
     }
     if ($Launch) {
         $app = Start-Process -FilePath $main -WorkingDirectory $target -PassThru
