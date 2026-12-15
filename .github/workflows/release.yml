@@ -43,6 +43,8 @@ jobs:
           node (Join-Path $destination 'windows.cjs')
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Publish the tested Windows builds
+        # PowerShell 7 reads UTF-8 release notes without a BOM on Windows.
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
