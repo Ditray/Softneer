@@ -2,7 +2,7 @@ name: Softneer for Windows x64
 on:
   push:
     branches: [main]
-    paths: [package.json]
+    paths: [package.json, scripts/windows-release.ps1, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
       run:
         shell: powershell
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Run numerical and integration tests
@@ -30,6 +30,15 @@ jobs:
           .\scripts\windows-release.ps1 -OutDir .\build
           $setup = (Get-Item .\build\*-Setup-x64.exe).FullName
           .\installer\smoke.ps1 -Setup $setup
+      - name: Test the packaged desktop application
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'Softneer QA'
+          Expand-Archive -LiteralPath (Get-Item .\build\*-Windows-x64.zip).FullName -DestinationPath $destination
+          Copy-Item .\tests\windows.cjs -Destination $destination
+          $env:QA_SOFTNEER_PATH = Join-Path $destination 'Softneer'
+          $env:QA_RUN = 'release'
+          node (Join-Path $destination 'windows.cjs')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Publish the tested Windows builds
         env:
           GH_TOKEN: ${{ github.token }}

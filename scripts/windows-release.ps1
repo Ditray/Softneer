@@ -33,13 +33,20 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination $bundle -Recurse
     [IO.Directory]::CreateDirectory((Join-Path $bundle 'installer')) | Out-Null
     Copy-Item -LiteralPath (Join-Path $root 'installer\README.md') -Destination (Join-Path $bundle 'installer')
-    # Always use '/' in ZIP entry names, also on Windows PowerShell 5.1.
+    # TEMP may use an 8.3 alias while file.FullName contains a long path.
+    # Compose archive paths from names, independent of drive and path spelling.
+    function Add-BundleDirectory([IO.DirectoryInfo]$folder, [string]$prefix) {
+        foreach ($file in $folder.EnumerateFiles()) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.FullName, ($prefix + $file.Name)) | Out-Null
+        }
+        foreach ($child in $folder.EnumerateDirectories()) {
+            Add-BundleDirectory $child ($prefix + $child.Name + '/')
+        }
+    }
     $archive = [IO.Compression.ZipFile]::Open($portable, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        foreach ($f in Get-ChildItem -LiteralPath $bundle -File -Recurse) {
-            $entryName = $f.FullName.Substring($work.Length + 1).Replace('\','/')
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$entryName) | Out-Null
-        }
+        Add-BundleDirectory (Get-Item -LiteralPath $bundle) 'Softneer/'
     } finally { $archive.Dispose() }
     & (Join-Path $root 'installer\build.ps1') -Portable $portable -Output $setup
     Get-FileHash $portable
