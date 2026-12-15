@@ -3,9 +3,8 @@
 
   const E = window.SoftneerEngine;
   const CAD = window.SoftneerCAD;
-  const { tools: baseTools, articles } = window.SoftneerContent;
-  const advanced = window.SoftneerAdvanced.tools;
-  const tools = { ...baseTools, ...advanced, ...window.SoftneerTransmission };
+  const { articles } = window.SoftneerContent;
+  const tools = window.SoftneerTools;
   const spectrum = window.SoftneerSpectrum;
   const Draw = window.SoftneerDraw;
   const main = document.getElementById('main');
@@ -18,7 +17,11 @@
   const toast = document.getElementById('toast');
   const storagePrefix = 'softneer.v1.';
   const storageFallback = new Map();
+  const guide=window.SoftneerGuide;
+  const project=window.SoftneerProject;
+  const {defaultInput,validRowCount,parseField}=project;
   const extras = {
+    guide: {nav:'Все расчёты',name:'Инженерные расчёты',group:'Рабочее пространство',icon:'layers'},
     handbook: { nav: 'Инженерный справочник', name: 'Инженерный справочник', group: 'База знаний', icon: 'book' },
     catalog: { nav: 'Каталог STEP', name: 'Библиотека STEP', group: 'База знаний', icon: 'cube' }
   };
@@ -57,16 +60,19 @@
   const link = ([label, url]) => `<a href="${text(url)}" target="_blank" rel="noopener noreferrer">${text(label)}</a>`;
   const links = sources => sources.map(link).join(' · ');
   const button = (name, label, icon, className = '') => `<button type="button" class="button ${className}" data-action="${name}">${icon ? mark(icon) : ''}${label}</button>`;
+  const formatters=new Map();
   const format = (value, digits = 2) => {
     if (typeof value !== 'number') return String(value ?? '—');
     if (!Number.isFinite(value)) return value === Infinity ? '∞' : '—';
-    if ((value !== 0 && Math.abs(value) < 10 ** -digits && digits > 0) || Math.abs(value) >= 1e9) {
-      return new Intl.NumberFormat('ru-RU', { notation: 'scientific', maximumFractionDigits: 3 }).format(value);
-    }
-    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: digits }).format(Object.is(value, -0) ? 0 : value);
+    const scientific=(value!==0 && Math.abs(value)<10**-digits && digits>0)||Math.abs(value)>=1e9;
+    const key=scientific?'exp':digits;
+    if(!formatters.has(key)) formatters.set(key,new Intl.NumberFormat('ru-RU',scientific
+      ? {notation:'scientific',maximumFractionDigits:3}:{maximumFractionDigits:digits}));
+    return formatters.get(key).format(Object.is(value,-0)?0:value);
   };
 
   const groups = [
+    ['Рабочее пространство', ['guide', 'assembly', 'joint', 'circuit']],
     ['Системы передач', ['gearbox', 'planetary', 'gear', 'helical', 'bevel', 'sizing', 'tooth', 'mesherror', 'spectrum', 'shaft', 'bearing', 'roller', 'fatigue']],
     ['Соединения', ['bolt', 'spline']],
     ['Допуски и посадки', ['fits', 'stack']],
@@ -74,6 +80,14 @@
     ['Моделирование', ['motion']],
     ['База знаний', ['handbook', 'catalog']]
   ];
+  for (const [id, tool] of Object.entries({...window.SoftneerMachine,...window.SoftneerSpecial})) {
+    let group = groups.find(([name]) => name === tool.group);
+    if (!group) {
+      group = [tool.group, []];
+      groups.splice(groups.findIndex(([name]) => name === 'Гидравлика'), 0, group);
+    }
+    group[1].push(id);
+  }
   const captions = {
     gear: ['Геометрия зацепления', 'ЭСКИЗ · ММ'],
     fits: ['Поля допусков', 'ОТКЛОНЕНИЯ · МКМ'],
@@ -86,6 +100,9 @@
   };
 
   let state = {};
+  let studio;
+  const lab=window.SoftneerLab.create({text,format,download,button,get:()=>state,
+    update:updateModel,parse:parseDraft,read,write,announce});
   let resizeObserver;
   let toastTimer;
   let motionFrame;
@@ -107,7 +124,10 @@
     try {
       localStorage.setItem(storagePrefix + key, JSON.stringify(payload));
       storageFallback.delete(key);
-    } catch { storageFallback.set(key, structuredClone(payload)); }
+    } catch {
+      storageFallback.set(key, structuredClone(payload));
+      document.getElementById('storage-alert').hidden=false;
+    }
   }
 
   function announce(message) {
@@ -123,24 +143,17 @@
   }
 
   function navMarkup(active) {
-    return groups.map(([label, ids]) => `<div class="nav-group"><p class="nav-title">${label}</p>${ids.map(id =>
-      `<a class="nav-link" href="#${id}"${id === active ? ' aria-current="page"' : ''}>${mark(pages[id].icon)}${pages[id].nav}</a>`).join('')}</div>`).join('');
+    return groups.map(([label, ids],i) => {
+      const current = ids.includes(active);
+      const links = ids.map(id =>
+        `<a class="nav-link" href="#${id}"${id===active?' aria-current="page"':''}>${mark(pages[id].icon)}${text(pages[id].nav)}</a>`).join('');
+      if (!i || label==='База знаний') return `<div class="nav-group"><p class="nav-title">${label}</p>${links}</div>`;
+      return `<details class="nav-group" ${current?'open':''}><summary>${mark('chevron')}${label}<small>${ids.length}</small></summary>${links}</details>`;
+    }).join('');
   }
 
   function pageHeader(page, subtitle, action = '') {
     return `<div class="page-head"><div><p class="eyebrow">${page.group}</p><h1>${page.name}</h1><p>${subtitle}</p></div>${action}</div>`;
-  }
-
-  function defaultInput(tool) {
-    const data = Object.fromEntries(tool.fields.map(item => [item.key, item.value]));
-    if (tool.rows) data.rows = tool.rows.defaults.map(row => ({ ...row }));
-    return data;
-  }
-
-  function validRowCount(data, definition) {
-    if (!Array.isArray(data) || !data.every(row => row && typeof row === 'object' && !Array.isArray(row))) return false;
-    if (definition.fixed) return data.length === definition.defaults.length;
-    return data.length >= (definition.min ?? 1) && data.length <= (definition.max ?? 24);
   }
 
   function field(def, value, rowIndex, rowLabel) {
@@ -190,26 +203,93 @@
 
   function sectionHeading(icon, title) { return `<h2>${mark(icon)}${title}</h2>`; }
 
-  function renderTool(id) {
+  function renderGuide() {
+    state = { id:'guide', mode:'tools', query:'', category:'' };
+    main.innerHTML=window.SoftneerStart.markup({tools,mark,groups,text,tabButtons,guide,read});
+    main.querySelector('#guide-query').addEventListener('input',event=>{state.query=event.target.value;renderGuideList()});
+    main.querySelector('#guide-group').addEventListener('change',event=>{state.category=event.target.value;renderGuideList()});
+    renderGuideList();
+  }
+
+  function renderGuideList() {
+    main.querySelector('#guide-group').hidden=state.mode!=='tools';
+    if(state.mode==='tools'){
+      window.SoftneerStart.list({main,groups,tools,mark,text,matches,guide,state,read});
+      return;
+    }
+    const isCases = state.mode==='cases';
+    const items = (isCases?guide.cases:guide.list).filter(row=>{
+      const ids = row.ids || [row.id];
+      return matches([row.code,row.title,row.scope,...ids.map(id=>tools[id].name)].join(' '),state.query);
+    });
+    main.querySelector('#guide-caption').textContent = isCases ?
+      'Проверяются только указанные величины. Остальные параметры могут быть иллюстративными. Примеры открываются отдельно от проекта.' :
+      'В каждой группе указано, какую часть задачи решает Softneer. Код обозначает семейство примеров, а не соответствие всей методике.';
+    main.querySelector('#guide-list').innerHTML = items.length ? items.map(row=>{
+      const ids=row.ids||[row.id];
+      const examples=isCases?[]:guide.cases.filter(c=>c.code===row.code);
+      const note=isCases?row.checks.map(([s,v])=>s+' · '+format(v,6)).join('  /  '):row.scope;
+      return `<article class="guide-row panel"><span class="code-chip">${row.code}</span>
+        <div><h2>${text(row.title||tools[ids[0]].nav)}</h2><p>${text(note)}</p>
+          ${isCases?'':`<div class="guide-links">${ids.slice(1).map(id=>`<a href="#${id}">${text(tools[id].nav)}</a>`).join('')}
+            ${examples.map(c=>`<a href="#${c.id}/${c.key}">Пример · ${text(c.title)}</a>`).join('')}</div>`}</div>
+        <a class="button" href="#${ids[0]}${isCases?'/'+row.key:''}">${isCases?'Пример':'Расчёт'}${mark('chevron')}</a></article>`;
+    }).join(''):'<p class="empty">Совпадений нет. Измените запрос или выберите все группы.</p>';
+  }
+
+  function showReference(result) {
+    const c=state.example;
+    if(!c) return;
+    const host=main.querySelector('#check-results');
+    host.innerHTML=result?table(['Проверяемая величина','В примере','Сейчас','Разность'],
+      c.checks.map(([label,expected,get])=>{
+        const current=get(result),diff=current-expected;
+        return [label,format(expected,7),format(current,7),Math.abs(diff)<1e-10?'0':format(diff,8)];
+      })):'';
+    main.querySelector('[data-action=use-example]').disabled=!result;
+  }
+
+  function renderTool(id, example) {
+    studio?.destroy(); studio=null;
     const tool = tools[id];
     const defaults = defaultInput(tool);
-    const saved = read(id);
+    const saved = example ? structuredClone(example.input) : read(id);
     const raw = { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
     if (tool.rows && !validRowCount(raw.rows, tool.rows)) raw.rows = defaults.rows;
     const [plotTitle, plotCaption] = tool.plot || captions[id];
     const controls = plotControls(id);
     const actions = [...(tool.actions || (id === 'gear' ? [['strength-transfer', 'Прочность зубьев', 'gear']] : []))];
     if (id === 'gear' || id === 'helical') actions.push(['mesh-transfer', 'Волнистость зубьев', 'activity']);
-    state = { id, tool, raw, view: tool.views?.[0]?.[0] ?? 'pair', theta: 45, playing: false };
+    if (id === 'gear' || id === 'helical') actions.push(['fit-transfer','Межосевое и зазор','ruler']);
+    if (id === 'tooth' || id === 'spectrum') actions.push(['life-transfer', 'Передать в ресурс зубьев', 'activity']);
+    if (example) {
+      // Keep example experiments separate until the user applies them.
+      for (let i=actions.length-1;i>=0;i--) if (actions[i][0].endsWith('-transfer')) actions.splice(i,1);
+    }
+    state = { id, tool, raw, example, view: tool.views?.[0]?.[0] ?? 'pair', theta: raw.theta??45, playing: false };
     main.innerHTML = `<div class="page">
-      ${pageHeader(tool, tool.subtitle, button('report', 'Скачать отчёт', 'download'))}
-      <div class="metrics" id="metrics" aria-label="Основные результаты"></div>
-      <div class="workspace${tool.wide ? ' wide-form' : ''}">
+      ${pageHeader(tool, tool.subtitle, '')}
+      <div class="calc-toolbar">${button('study', 'Серия расчётов', 'activity')}
+        ${example?'':button('variants', 'Сравнить варианты', 'layers')}
+        ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}</div>
+      ${example?`<section class="panel reference-box">
+        <div class="panel-head"><h2><span class="code-chip">${example.code}</span>${text(example.title)}</h2>
+          <div class="guide-links"><a href="#guide">Все примеры</a><a href="#${id}">К своим данным</a>
+          ${button('use-example','Заменить данные раздела','layers')}</div></div>
+        <div class="table-wrap" id="check-results"></div>
+        <p>Изменения примера хранятся до выхода из него. Сравнение относится только к строкам таблицы. Для прочих полей могли использоваться значения по умолчанию.</p></section>`:''}
+      <div class="metrics" id="metrics"  aria-label="Основные результаты"></div>
+      <div class="workspace${tool.studio ? ' interactive' : ''}${tool.wide ? ' wide-form' : ''}">
         <section class="panel">
           <div class="panel-head">${sectionHeading('input', 'Исходные данные')}
             ${button('reset', 'Сброс', 'refresh')}</div>
           <div class="panel-body">
             <form id="parameters" novalidate>
+              ${id==='network'?`<div class="system-picker">
+                <label for="system-select">Схема связей</label>
+                <select id="system-select" class="button">${guide.systems.map(v=>`<option value="${v.key}">${v.title}</option>`).join('')}</select>
+                ${button('load-system','Подставить схему','branch')}
+              </div>`:''}
               <div class="form-grid">${tool.fields.map(def => field(def, raw[def.key])).join('')}</div>
               ${tool.fileField ? `<div class="form-actions">${button('series-open', 'Открыть CSV', 'upload')}<input id="series-file" type="file" accept=".csv,.tsv,.txt,text/plain,text/csv" hidden></div>` : ''}
               ${id === 'pump' ? '<div class="linked-note" id="linked-note" hidden></div>' : ''}
@@ -224,7 +304,7 @@
           </div>
         </section>
         <section class="panel plot-panel"><div class="panel-head plot-head">${sectionHeading(tool.icon, plotTitle)}${controls.top}</div>
-          <div class="plot"><div class="plot-tag">${plotCaption}</div><canvas id="plot" role="img" aria-label="${plotTitle}"></canvas></div>
+          ${tool.studio ? '<div id="studio"></div>' : `<div class="plot"><div class="plot-tag">${plotCaption}</div><canvas id="plot" role="img" aria-label="${plotTitle}"></canvas></div>`}
           ${controls.bottom ? `<div class="plot-footer">${controls.bottom}</div>` : ''}
         </section>
       </div>
@@ -240,7 +320,17 @@
       event.preventDefault();
       if (evaluate()) announce('Расчёт обновлён');
     });
+    if(id==='motion')showMotionAngle(state.theta);
+    if(!example) {
+      const recent = read('recent');
+      write('recent',[id,...(Array.isArray(recent)?recent:[]).filter(key=>key!==id)].slice(0,5));
+    }
+    if(tool.studio) studio=tool.studio(main.querySelector('#studio'), {
+      get:()=>state,update:updateModel,transfer:transferTo
+    });
+    if(id==='network')syncTemplate();
     evaluate();
+    if(studio)return;
     const canvas = main.querySelector('#plot');
     if ('ResizeObserver' in window) {
       resizeObserver = new ResizeObserver(redrawPlot);
@@ -248,22 +338,39 @@
     }
   }
 
-  function parseField(value, def) {
-    if (def.multiline) return String(value ?? '');
-    if (def.options) return def.options.find(([option]) => String(option) === String(value))?.[0];
-    const str = String(value ?? '').trim().replace(/\s/g, '').replace(',', '.').replace('−', '-');
-    if (!str || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(str)) return NaN;
-    return Number(str);
+  function parseDraft(tool,raw,id) {
+    return project.parseDraft(tool,raw,id);
   }
 
-  function parseInput() {
-    const { raw, tool, id } = state;
-    const input = Object.fromEntries(tool.fields.filter(def => !def.mode || def.mode === raw[def.modeKey || 'mode'])
-      .map(def => [def.key, parseField(raw[def.key], def)]));
-    if (tool.rows) input.rows = raw.rows.map(row => Object.fromEntries(tool.rows.fields.map(def => [def.key, parseField(row[def.key], def)])));
-    if (id === 'motion') input.theta = state.theta;
-    if (id === 'pump' && input.system === 'network' && raw.linkedNetwork) input.network = raw.linkedNetwork;
-    return input;
+  function syncTemplate() {
+    const {rows,input,output}=parseDraft(state.tool,state.raw,state.id);
+    const match=guide.systems.find(s=>input===1 && output===s.output && s.rows.length===rows.length &&
+      s.rows.every((row,i)=>Object.entries(row).every(([k,v])=>v===rows[i][k])));
+    const picker=main.querySelector('#system-select');
+    if(!picker.querySelector('option[value=""]'))picker.prepend(new Option('Своя схема · выбрать шаблон',''));
+    picker.value=match?.key||'';
+    main.querySelector('[data-action=load-system]').disabled=!match;
+  }
+
+  function updateModel(patch,replace=false) {
+    if(!state.tool)return;
+    state.raw=replace?patch:{...state.raw,...patch};
+    if(state.id==='motion') showMotionAngle(state.raw.theta??45);
+    for(const f of state.tool.fields) {
+      const el=document.getElementById('field-'+f.key);
+      if(el && String(state.raw[f.key])!==el.value)el.value=state.raw[f.key];
+    }
+    if(state.tool.rows && Object.hasOwn(patch,'rows'))main.querySelector('#row-editor').innerHTML=rowMarkup();
+    if(state.id==='network')syncTemplate();
+    if(!state.example)write(state.id,state.raw);
+    evaluate();
+  }
+
+  function transferTo(id,patch){
+    if(!Object.hasOwn(tools,id))return;
+    write(id,{...defaultInput(tools[id]),...read(id),...patch});
+    location.hash=id;
+    announce('Исходные данные переданы. Проверьте остальные параметры расчёта.');
   }
 
   function updateModes() {
@@ -281,7 +388,7 @@
   function evaluate({ frame = false } = {}) {
     const { tool, id } = state;
     if (!tool) return false;
-    const input = parseInput();
+    const input = parseDraft(tool,state.raw,id);
     let result = null;
     let error = '';
     const profiles = {};
@@ -311,6 +418,7 @@
       notice.classList.toggle('error', Boolean(error));
       notice.textContent = error || warnings.join(' ');
     }
+    showReference(result);
     renderMetrics(result ? state.metrics : emptyMetrics());
     if (!frame) {
       main.querySelector('#details').innerHTML = result ? detailsMarkup(id, result, input) : '<p class="empty">Исправьте входные параметры, чтобы получить результаты.</p>';
@@ -337,6 +445,8 @@
         <span class="metric-value"></span><span class="metric-unit">${text(item.unit)}</span></div>`).join('');
     }
     metrics.forEach((item, index) => {
+      host.children[index].querySelector('.metric-label').textContent=item.label;
+      host.children[index].querySelector('.metric-unit').textContent=item.unit||'';
       host.children[index].querySelector('.metric-value').textContent = format(item.value, item.digits);
     });
   }
@@ -389,8 +499,13 @@
   }
 
   function redrawPlot() {
+    if(studio){studio.render(state);return;}
     const canvas = document.getElementById('plot');
     if (!canvas || !state.tool) return;
+    if (state.id==='variable' && state.result && state.view==='shape') {
+      Draw.centrodes(canvas,state.result.centrodes,state.input.a);
+      return;
+    }
     const chart = state.result && state.tool.chart?.(state.result, state.input, state.view);
     if (chart) Draw.chart(canvas, chart);
     else Draw.plot(canvas, state.id, state.result, state.input, { ...state, emptyPlot: Boolean(state.result && state.tool.chart) });
@@ -409,7 +524,10 @@
   function updateButtons() {
     const report = main.querySelector('[data-action=report]');
     if (report) report.disabled = !state.result;
+    main.querySelectorAll('.calc-toolbar .button').forEach(el=>{el.disabled=!state.result;});
     main.querySelectorAll('.transfer-button').forEach(button => { button.disabled = !state.result; });
+    const driveOpen=main.querySelector('[data-action=drive-open]');
+    if(driveOpen && state.result?.pressureReserve<0)driveOpen.disabled=true;
     updatePicker('#transfer-stage', state.result?.stages?.length ?? 0, 'Ступень');
     updatePicker('#transfer-candidate', state.result?.candidates?.length ?? 0, 'Вариант');
     const sizing = main.querySelector('[data-action=sizing-transfer]');
@@ -430,45 +548,31 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
-  function exportProject() {
-    const data = Object.fromEntries(Object.entries(tools).map(([id, tool]) => [id, { ...defaultInput(tool), ...read(id) }]));
-    const current = Object.hasOwn(tools, state.id) ? state.id : 'gearbox';
-    download(JSON.stringify({ format: 'softneer-project', version: 1, current, calculations: data }, null, 2), 'project.softneer.json', 'application/json');
+  function freezeModel(){
+    if(state.playing)stopMotion();
+    studio?.stop?.();
   }
 
-  function projectFields(definitions, data, defaults) {
-    return Object.fromEntries(definitions.map(def => {
-      const raw = data[def.key];
-      const allowed = (typeof raw === 'string' && raw.length <= (def.multiline ? spectrum.maxTextLength : 120)) || Number.isFinite(raw);
-      return [def.key, allowed ? raw : defaults[def.key]];
-    }));
+  function exportProject() {
+    freezeModel();
+    const data = Object.fromEntries(Object.entries(tools).map(([id, tool]) => [id, { ...defaultInput(tool), ...read(id) }]));
+    const current = Object.hasOwn(tools, state.id) ? state.id : 'assembly';
+    const variants=Object.fromEntries(Object.keys(tools).map(id=>[id,read('variants.'+id)]).filter(([,v])=>v?.length));
+    const json=JSON.stringify({format:'softneer-project',version:1,current,calculations:data,variants},null,2);
+    if(new Blob([json]).size>24*1024*1024) return announce('Проект больше 24 МБ. Удалите лишние варианты с временными рядами.');
+    download(json, 'project.softneer.json', 'application/json');
   }
 
   async function importProject(file) {
     try {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Файл проекта превышает 8 МБ.');
+      if (file.size > 24 * 1024 * 1024) throw new Error('Файл проекта превышает 24 МБ.');
       const data = JSON.parse(await file.text());
-      if (!data || data.format !== 'softneer-project' || data.version !== 1 || !data.calculations || typeof data.calculations !== 'object') {
-        throw new Error('Выберите файл расчётов Softneer формата 1.');
-      }
-      const drafts = Object.entries(tools).flatMap(([id, tool]) => {
-        const source = data.calculations[id];
-        if (!source || typeof source !== 'object') return [];
-        const defaults = defaultInput(tool);
-        const draft = projectFields(tool.fields, source, defaults);
-        if (tool.rows) draft.rows = validRowCount(source.rows, tool.rows)
-          ? source.rows.map((row, i) => projectFields(tool.rows.fields, row, defaults.rows[i] || defaults.rows[0]))
-          : defaults.rows;
-        if (id === 'pump' && source.linkedNetwork && validRowCount(source.linkedNetwork.rows, tools.pipeline.rows)) {
-          const network = source.linkedNetwork;
-          const rows = network.rows.map(row => Object.fromEntries(tools.pipeline.rows.fields.map(def => [def.key, parseField(row[def.key], def)])));
-          const viscosity = parseField(network.viscosity, { key: 'viscosity' });
-          if (Number.isFinite(viscosity) && rows.every(row => Object.values(row).every(Number.isFinite))) draft.linkedNetwork = { rows, viscosity };
-        }
-        return [[id, draft]];
+      const drafts=project.decode(data,tools);
+      freezeModel();
+      drafts.forEach(([id,draft,saved])=>{
+        write(id,draft);
+        if(data.variants)write('variants.'+id,saved);
       });
-      if (!drafts.length) throw new Error('В файле нет поддерживаемых модулей расчёта.');
-      drafts.forEach(([id, draft]) => write(id, draft));
       const current = Object.hasOwn(tools, data.current) ? data.current : drafts[0][0];
       if (location.hash === '#' + current) route();
       else location.hash = current;
@@ -483,10 +587,12 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '0.3.0', versionMethod: 1, module: id, name: tool.name,
+      version: '0.5.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
+      comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,
       inputUnits: Object.fromEntries(tool.fields.filter(item => item.unit && item.key in input).map(item => [item.key, item.unit])),
+      rowLabels: tool.rows?.labels, rowNames: tool.rows?.names, assumptions: tool.note,
       metrics: metrics.map(({ label, value, unit }) => ({ label, value, unit })), details: clean,
       messages: document.getElementById('calc-notice').textContent,
       method: tool.method, sources: tool.sources.map(([name, url]) => ({ name, url }))
@@ -514,16 +620,22 @@
     }
   }
 
-  function setMotionAngle(angle) {
-    state.theta = angle;
+  function showMotionAngle(angle) {
+    state.theta = state.raw.theta = angle;
     const slider = main.querySelector('#motion-angle');
     const degrees = main.querySelector('#motion-degrees');
     if (slider) slider.value = Math.round(angle);
     if (degrees) degrees.value = `${Math.round(angle)}°`;
-    evaluate({ frame: true });
+  }
+
+  function setMotionAngle(angle) {
+    showMotionAngle(angle);
+    if(!state.playing)write('motion',state.raw);
+    evaluate({frame:true});
   }
 
   function stopMotion() {
+    if (state.playing && state.id==='motion')write('motion',state.raw);
     if (motionFrame !== undefined) cancelAnimationFrame(motionFrame);
     motionFrame = undefined;
     state.playing = false;
@@ -706,7 +818,10 @@
       title: `${part.title} ${part.size}`, group: part.standard, route: `catalog/${part.id}`,
       haystack: `${part.title} ${part.size} ${part.standard}`
     })) : [];
-    const entries = [...Object.entries(pages).map(([id, page]) => ({
+    const references=guide.list.flatMap(row=>row.ids.map(id=>({
+      title:tools[id].name,group:row.code,route:id,haystack:row.code
+    })));
+    const entries = [...(query.trim()?references:[]), ...Object.entries(pages).map(([id, page]) => ({
       title: page.name, group: page.group, route: id, haystack: `${page.name} ${page.nav} ${page.subtitle || ''}`
     })), ...attachments, ...catalog].filter(item => matches(item.haystack, query)).slice(0, 14);
     document.getElementById('search-results').innerHTML = entries.length ? entries.map(item =>
@@ -725,39 +840,105 @@
 
   function route() {
     const [path, target] = location.hash.slice(1).split('/');
-    const id = Object.hasOwn(pages, path) ? path : location.protocol === 'softneer:' ? 'gearbox' : 'gear';
+    const id = Object.hasOwn(pages, path) ? path : 'guide';
     const page = pages[id];
     stopMotion();
+    studio?.destroy(); studio=null;
+    lab.close();
     if (resizeObserver) resizeObserver.disconnect();
     closeNav();
     nav.innerHTML = navMarkup(id);
+    const currentLink = nav.querySelector('[aria-current]');
+    if (currentLink && currentLink.offsetWidth) {
+      const top=currentLink.getBoundingClientRect().top;
+      if (top<0 || top>sidebar.clientHeight-45) sidebar.scrollTop+=top-90;
+    }
     breadcrumb.innerHTML = `<span>${page.group}</span><span>${svg('chevron')}</span><strong>${page.nav}</strong>`;
     document.title = `${page.name} | Softneer`;
     window.scrollTo(0, 0);
     if (id === 'handbook') renderHandbook(target);
     else if (id === 'catalog') renderCatalog(target);
-    else renderTool(id);
+    else if (id === 'guide') renderGuide();
+    else renderTool(id, guide.cases.find(c=>c.id===id&&c.key===target));
   }
 
   function handleAction(control) {
     const { action, value, index } = control.dataset;
+    if(['study','variants','html','report'].includes(action))freezeModel();
     switch (action) {
+      case 'load-system': {
+        if (state.id!=='network') break;
+        const template=guide.systems.find(v=>v.key===main.querySelector('#system-select').value);
+        if (!template) break;
+        const previous=structuredClone(state.raw);
+        const data={...state.raw,input:1,output:template.output,rows:structuredClone(template.rows)};
+        write('network',data);
+        resizeObserver?.disconnect();
+        renderTool('network');
+        state.beforeTemplate=previous;
+        main.querySelector('#system-select').value=template.key;
+        main.querySelector('.system-picker').insertAdjacentHTML('beforeend',button('undo-system','Вернуть прежнюю схему','refresh'));
+        announce('Схема заменена. Проверьте скорости и нагрузку.');
+        break;
+      }
+      case 'undo-system':
+        if (state.id==='network' && state.beforeTemplate) {
+          write('network',state.beforeTemplate);
+          resizeObserver?.disconnect();
+          renderTool('network');
+        }
+        break;
+      case 'guide-tab':
+        state.mode=value;
+        main.querySelectorAll('[data-action=guide-tab]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===control)));
+        renderGuideList();
+        break;
+      case 'use-example':
+        if (state.example && state.result) {
+          write(state.id,state.raw);
+          location.hash=state.id;
+          announce('Данные примера сохранены в расчёте');
+        }
+        break;
       case 'reset': {
         const id = state.id;
-        write(id, defaultInput(state.tool));
         stopMotion();
+        if (!state.example) write(id, defaultInput(state.tool));
         resizeObserver?.disconnect();
-        renderTool(id);
+        renderTool(id,state.example);
         main.querySelector('[data-action=reset]').focus();
         break;
       }
+      case 'drive-open':
+        if(state.id==='circuit' && state.result?.pressureReserve>=0){
+          transferTo('assembly',{rpm:state.result.motor.motorSpeed,power:state.result.motor.useful});
+          announce('На вход переданы обороты и мощность. Согласуйте передаточное число и КПД сборки.');
+        }
+        break;
+      case 'line-open':
+        if(state.id==='circuit' && state.result) {
+          const {density,viscosity,rows}=state.input;
+          transferTo('pipeline',{density,viscosity,rows,mode:'flow',flow:state.result.motor.q,staticHead:0});
+        }
+        break;
+      case 'study': lab.series(); break;
+      case 'variants': lab.variants(); break;
+      case 'html': lab.reportHTML(); break;
       case 'report': report(); break;
       case 'dxf': exportDxf(); break;
+      case 'centrodes': {
+        if (!state.result?.centrodes) break;
+        const [p,q] = state.result.centrodes;
+        download(E.gearDxf(p, 'Softneer pitch curves only', q),'softneer-centrodes.dxf','application/dxf');
+        break;
+      }
       case 'strength-transfer':
       case 'shaft-transfer':
       case 'pump-transfer':
       case 'mesh-transfer':
       case 'sizing-transfer':
+      case 'fit-transfer':
+      case 'life-transfer':
       case 'spectrum-strength': transfer(action); break;
       case 'series-open': main.querySelector('#series-file').click(); break;
       case 'spectrum-csv': exportSpectrum(); break;
@@ -775,8 +956,9 @@
         } else {
           state.raw.rows.splice(Number(index), 1);
         }
-        write(state.id, state.raw);
+        if (!state.example) write(state.id, state.raw);
         main.querySelector('#row-editor').innerHTML = rowMarkup();
+        if(state.id==='network')syncTemplate();
         evaluate();
         const rowIndex = action === 'add-row' ? state.raw.rows.length - 1 : Math.min(Number(index), state.raw.rows.length - 1);
         main.querySelector(`[data-row="${rowIndex}"]`)?.focus();
@@ -806,6 +988,24 @@
 
   function transfer(action) {
     if (!state.result) return;
+    if (action === 'fit-transfer') {
+      const {module:m,z1:z,z2:Z,angle:right,helix:beta=0,x1=0,x2=0,rpm:n}=state.input;
+      write('meshfit',{m,z,Z,right,left:right,beta,x1,x2,n,center:state.result.center});
+      location.hash='meshfit';
+      announce('Геометрия передана. Задайте монтажное расстояние.');
+      return;
+    }
+    if (action === 'life-transfer') {
+      const [a,b] = state.result.gears || [];
+      const patch = state.id === 'spectrum' ? {series:state.input.series} : {
+        ref:state.input.ft*state.input.diameter/2000, ratio:state.input.ratio,
+        h1:a.contact, f1:a.root, h2:b.contact, f2:b.root
+      };
+      write('gearlife', {...defaultInput(tools.gearlife), ...read('gearlife'), ...patch});
+      location.hash = 'gearlife';
+      announce(a ? 'Напряжения переданы. Проверьте спектр и кривые усталости.' : 'Спектр передан. Проверьте опорные напряжения и кривые усталости.');
+      return;
+    }
     if (action === 'sizing-transfer') {
       const index = Number(main.querySelector('#transfer-candidate').value) - 1;
       const candidate = state.result.candidates[index];
@@ -895,7 +1095,7 @@
       const key = state.tool.fileField;
       main.querySelector(`#field-${key}`).value = csv;
       state.raw[key] = csv;
-      write(state.id, state.raw);
+      if (!state.example) write(state.id, state.raw);
       evaluate();
       announce(`Загружено отсчётов — ${points.length}`);
     } catch (error) {
@@ -910,7 +1110,9 @@
 
   main.addEventListener('input', event => {
     const control = event.target;
-    if (control.id === 'motion-angle') {
+    if(control.id==='system-select'){
+      main.querySelector('[data-action=load-system]').disabled=!control.value;
+    } else if (control.id === 'motion-angle') {
       stopMotion();
       setMotionAngle(Number(control.value));
     } else if (control.id === 'filter-input') {
@@ -920,7 +1122,8 @@
     } else if (control.closest('#parameters') && control.name) {
       if (control.dataset.row !== undefined) state.raw.rows[Number(control.dataset.row)][control.name] = control.value;
       else state.raw[control.name] = control.value;
-      write(state.id, state.raw);
+      if(state.id==='network' && (control.dataset.row!==undefined || ['input','output'].includes(control.name)))syncTemplate();
+      if (!state.example) write(state.id, state.raw);
       evaluate();
     }
   });

@@ -328,6 +328,28 @@
     });
   }
 
+  function centrodes(canvas, curves, distance) {
+    drawCanvas(canvas, (ctx,w,h)=>{
+      const points=curves.flat();
+      const xx=points.map(p=>p[0]),yy=points.map(p=>p[1]);
+      const low=Math.min(...xx),high=Math.max(...xx),bottom=Math.min(...yy),top=Math.max(...yy);
+      const scale=Math.min((w-50)/(high-low),(h-96)/(top-bottom));
+      const x=u=>w/2+scale*(u-(high+low)/2);
+      const y=v=>h/2-scale*(v-(top+bottom)/2);
+      line(ctx,[[12,y(0)],[w-12,y(0)]],muted,1,[7,4]);
+      curves.forEach((curve,i)=>{
+        const color=i?orange:blue,cx=x(i*distance);
+        polygon(ctx,curve.map(([a,b])=>[x(a),y(b)]),color,color+'18');
+        circle(ctx,cx,y(0),4,color,[],dark);
+        line(ctx,[[cx,y(0)-8],[cx,y(0)+8]],color);
+        label(ctx,'O'+(i+1),cx,y(0)-13,color,'center');
+      });
+      const contact=x(curves[0][0][0]);
+      circle(ctx,contact,y(0),3.5,ink,[],'#f3f9ff');
+      dimension(ctx,x(0),x(distance),h-26,y(0),'a = '+fmt(distance,3)+' мм');
+    });
+  }
+
   function chart(canvas, spec) {
     drawCanvas(canvas, (ctx, w, h) => {
       const { bars, series = [], point, integerX } = spec;
@@ -369,7 +391,7 @@
           ctx.fillRect(px(i) - width / 2, Math.min(y, axis), width, Math.max(1, Math.abs(axis - y)));
           if (spacing >= 19) {
             const limit = Math.max(2, Math.floor(spacing / 6.1));
-            label(ctx, name.length > limit ? name.slice(0, limit - 1) + '…' : name, px(i), bottom + 16, ink, 'center', 9);
+            label(ctx, name.length > limit ? name.slice(0, limit - 1) + '…' : name, px(i), bottom + (low < 0 ? 30 : 16), ink, 'center', 9);
           }
           if (spacing >= 44) label(ctx, formatTick(value), px(i), value >= 0 ? y - 5 : y + 12, color, 'center', 9);
         });
@@ -398,5 +420,5 @@
     });
   }
 
-  root.SoftneerDraw = { plot, catalogPreview, chart };
+  root.SoftneerDraw = { plot, catalogPreview, chart, centrodes };
 })(globalThis);

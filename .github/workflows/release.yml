@@ -1,0 +1,44 @@
+name: Softneer for Windows x64
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'Ditray/Softneer' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run numerical and integration tests
+        run: |
+          $files = (Get-ChildItem tests -Filter '*.test.js').FullName
+          node --test $files
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build Windows packages and test the installer
+        run: |
+          .\scripts\windows-release.ps1 -OutDir .\build
+          $setup = (Get-Item .\build\*-Setup-x64.exe).FullName
+          .\installer\smoke.ps1 -Setup $setup
+      - name: Publish the tested Windows builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw -Encoding UTF8 package.json | ConvertFrom-Json).version
+          $files = (Get-ChildItem .\build -File -Include *.zip,*.exe -Recurse).FullName
+          if ($files.Count -ne 2) { throw 'Expected two Windows packages.' }
+          $hashes = Get-FileHash $files | ForEach-Object { $_.Hash.ToLowerInvariant() + '  ' + (Split-Path -Leaf $_.Path) }
+          $notes = @('Windows 10/11 x64. Распакуйте весь ZIP для переносного запуска или используйте EXE для установки в профиль пользователя.', '', 'Установщик без подписи издателя. SHA-256', '') + ($hashes | ForEach-Object { '    ' + $_ })
+          [IO.File]::WriteAllLines((Join-Path $PWD 'release.md'), [string[]]$notes, [Text.UTF8Encoding]::new($false))
+          gh release create "v$version" $files --target $env:GITHUB_SHA --title "Softneer $version" --notes-file release.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }

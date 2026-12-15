@@ -18,18 +18,30 @@
   <script defer src="src/content.js"></script>
   <script defer src="src/advanced.js"></script>
   <script defer src="src/transmission-tools.js"></script>
+  <script defer src="src/models.js"></script>
+  <script defer src="src/machine.js"></script>
+  <script defer src="src/special.js"></script>
+  <script defer src="src/guide.js"></script>
   <script defer src="src/draw.js"></script>
+  <script defer src="src/joint.js"></script>
+  <script defer src="src/assembly.js"></script>
+  <script defer src="src/circuit.js"></script>
+  <script defer src="src/registry.js"></script>
+  <script defer src="src/study.js"></script>
+  <script defer src="src/project.js"></script>
+  <script defer src="src/lab.js"></script>
+  <script defer src="src/start.js"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержимому</a>
   <aside class="sidebar" id="sidebar" aria-label="Разделы приложения">
-    <a class="brand" href="#gear" aria-label="Softneer, к расчёту передачи">
+    <a class="brand" href="#guide" aria-label="Softneer, к списку задач">
       <span class="brand-symbol" data-icon="gear"></span>
       <span><strong>Softneer<span class="brand-period">.</span></strong><small>ИНЖЕНЕРНАЯ СРЕДА</small></span>
     </a>
     <nav id="navigation"></nav>
-    <div class="sidebar-footer"><span class="status-dot"></span> Локальная версия <span class="version">0.3</span></div>
+    <div class="sidebar-footer"><span class="status-dot"></span> Локальная версия <span class="version">0.5</span></div>
   </aside>
   <header class="topbar">
     <button class="icon-button mobile-menu" id="menu-toggle" type="button" aria-label="Меню" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
@@ -44,6 +56,7 @@
     </details>
     <input type="file" id="project-input" accept=".json,application/json" hidden>
   </header>
+  <div id="storage-alert" class="notice storage-alert" role="alert" hidden>Хранилище недоступно или заполнено. Выгрузите изменения через «Проект → Сохранить расчёты» до закрытия приложения.</div>
   <main id="main" class="main" tabindex="-1"></main>
   <dialog id="search-dialog" class="dialog" aria-labelledby="search-title">
     <div class="dialog-top">

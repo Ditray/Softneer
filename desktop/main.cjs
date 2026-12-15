@@ -3,12 +3,14 @@
 const { app, BrowserWindow, dialog, Menu, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { onShare, runLocal } = require('./portable.cjs');
 
 const root = path.resolve(__dirname, '..');
 const origin = 'softneer://app';
 const resources = new Map([
   ['/index.html', 'text/html'], ['/styles.css', 'text/css'],
-  ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'draw', 'app']
+  ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'models', 'machine', 'special', 'guide', 'draw', 'joint', 'assembly', 'circuit',
+    'registry', 'study', 'project', 'lab', 'start', 'worker', 'app']
     .map(name => [`/src/${name}.js`, 'text/javascript'])
 ]);
 
@@ -29,15 +31,13 @@ function resource(request) {
     .catch(() => new Response(null, { status: 404 }));
 }
 
-const data = path.join(path.dirname(app.getPath('exe')), 'SoftneerData');
-let ready = true;
-try {
-  fs.mkdirSync(data, { recursive: true });
-  fs.accessSync(data, fs.constants.W_OK);
-  app.setPath('userData', data);
-  app.setPath('sessionData', data);
-} catch {
-  ready = false;
+const folder = path.dirname(app.getPath('exe'));
+const files = [...resources.keys()].map(file => file.slice(1));
+const hint = 'Распакуйте весь архив в новую папку на локальном диске Windows с правом записи, например C:\\Softneer.';
+
+function stop(message, error) {
+  dialog.showErrorBox('Softneer', message + '\n\n' + hint + '\n\n' + error.message);
+  app.exit(1);
 }
 
 let window;
@@ -54,17 +54,41 @@ function openWindow() {
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.once('ready-to-show', () => window.show());
   window.on('closed', () => { window = undefined; });
-  window.loadURL(origin + '/index.html').catch(error => dialog.showErrorBox('Softneer', error.message));
+  window.loadURL(origin + '/index.html').catch(error => stop('Не удалось открыть интерфейс.', error));
 }
 
-if (!ready) {
-  app.whenReady().then(() => {
-    dialog.showErrorBox('Softneer', 'Нет доступа к папке SoftneerData. Распакуйте приложение в доступную для записи папку и повторите запуск.');
+function start() {
+  if (process.platform === 'win32' && app.isPackaged && (onShare(folder) || onShare(root))) {
+    try {
+      const code = runLocal(folder, app.getPath('temp'), files, process.argv.slice(1));
+      app.exit(code);
+    } catch (error) {
+      stop('Не удалось подготовить локальный запуск из общей папки. Проверьте свободное место во временной папке Windows.', error);
+    }
+    return;
+  }
+  const home = process.env.SOFTNEER_PORTABLE_HOME || folder;
+  delete process.env.SOFTNEER_PORTABLE_HOME;
+  const data = path.join(home, 'SoftneerData');
+  try {
+    for (const file of files) fs.accessSync(path.join(root, file), fs.constants.R_OK);
+  } catch (error) {
+    stop('Файл интерфейса отсутствует или недоступен.', error);
+    return;
+  }
+  try {
+    fs.mkdirSync(data, { recursive: true });
+    fs.accessSync(data, fs.constants.W_OK);
+    app.setPath('userData', data);
+    app.setPath('sessionData', data);
+  } catch (error) {
+    stop('Нет доступа к папке SoftneerData.', error);
+    return;
+  }
+  if (!app.requestSingleInstanceLock()) {
     app.quit();
-  });
-} else if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
+    return;
+  }
   app.on('second-instance', () => {
     if (window?.isMinimized()) window.restore();
     window?.focus();
@@ -78,6 +102,8 @@ if (!ready) {
     });
     Menu.setApplicationMenu(null);
     openWindow();
-  });
+  }).catch(error => stop('Не удалось запустить Softneer.', error));
   app.on('window-all-closed', () => app.quit());
 }
+
+start();

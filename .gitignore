@@ -1,0 +1,8 @@
+.DS_Store
+*.zip
+*.exe
+*.log
+node_modules/
+SoftneerData/
+build/
+verification.html
