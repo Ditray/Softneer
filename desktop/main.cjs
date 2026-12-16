@@ -10,7 +10,7 @@ const origin = 'softneer://app';
 const resources = new Map([
   ['/index.html', 'text/html'], ['/styles.css', 'text/css'],
   ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'models', 'machine', 'special', 'guide', 'draw', 'joint', 'assembly', 'circuit',
-    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'app']
+    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'mechanism', 'kinematic-view', 'kinematic-editor', 'app']
     .map(name => [`/src/${name}.js`, 'text/javascript'])
 ]);
 

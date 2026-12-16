@@ -109,7 +109,7 @@
     update:updateModel,parse:parseDraft,read,write,announce});
   let resizeObserver;
   let toastTimer;
-  let motionFrame;
+  let motionFrame, mechanism, pendingCrank;
   let imported = [];
   let catalogDatabase;
   let catalogReady;
@@ -274,7 +274,7 @@
     state = { id, tool, raw, example, view: tool.views?.[0]?.[0] ?? 'pair', theta: raw.theta??45, playing: false };
     main.innerHTML = `<div class="page calc-page">
       <div class="calc-title"><h1>${text(tool.name)}</h1>${button('manual','Справка · F1','book')}</div>
-      <div class="calc-toolbar">${button('calculate','Рассчитать · F5','play')}${button('study', 'Серия расчётов', 'activity')}
+      <div class="calc-toolbar">${id==='motion'?'<a class="button" href="#motion">Конструктор схем</a><button class="button" data-action="to-scheme">Перенести геометрию в схему</button>':''}${button('calculate','Рассчитать · F5','play')}${button('study', 'Серия расчётов', 'activity')}
         ${example?'':button('variants', 'Сравнить варианты', 'layers')}
         ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}</div>
       ${example?`<section class="panel reference-box">
@@ -574,7 +574,8 @@
 
   function freezeModel(){
     viewport?.stop();
-    if(state.id==='motion'&&!state.example)write('motion',state.raw);
+    mechanism?.stop();
+    if(state.id==='motion'&&state.tool&&!state.example)write('motion',state.raw);
     if(state.playing)stopMotion();
     studio?.stop?.();
   }
@@ -584,7 +585,9 @@
     const data = Object.fromEntries(Object.entries(tools).map(([id, tool]) => [id, { ...defaultInput(tool), ...read(id) }]));
     const current = Object.hasOwn(tools, state.id) ? state.id : 'assembly';
     const variants=Object.fromEntries(Object.keys(tools).map(id=>[id,read('variants.'+id)]).filter(([,v])=>v?.length));
-    const json=JSON.stringify({format:'softneer-project',version:1,current,calculations:data,variants},null,2);
+    const kinematics=mechanism?.snapshot()??read('kinematics')??undefined;
+    const motionView=mechanism?'editor':'crank';
+    const json=JSON.stringify({format:'softneer-project',version:1,current,calculations:data,variants,kinematics,motionView},null,2);
     if(new Blob([json]).size>24*1024*1024) return announce('Проект больше 24 МБ. Удалите лишние варианты с временными рядами.');
     download(json, 'project.softneer.json', 'application/json');
   }
@@ -594,14 +597,17 @@
       if (file.size > 24 * 1024 * 1024) throw new Error('Файл проекта превышает 24 МБ.');
       const data = JSON.parse(await file.text());
       const drafts=project.decode(data,tools);
+      const scheme=data.kinematics===undefined?null:SoftneerMechanism.normalize(data.kinematics);
       freezeModel();
+      if(scheme)write('kinematics',scheme);
       drafts.forEach(([id,draft,saved])=>{
         write(id,draft);
         if(data.variants)write('variants.'+id,saved);
       });
       const current = Object.hasOwn(tools, data.current) ? data.current : drafts[0][0];
-      if (location.hash === '#' + current) route();
-      else location.hash = current;
+      const path=current==='motion'&&(!scheme||data.motionView==='crank')?'motion/crank':current;
+      if (location.hash === '#' + path) route();
+      else location.hash = path;
       announce(`Загружены исходные данные разделов: ${drafts.length}.`);
     } catch (error) {
       announce(error instanceof SyntaxError ? 'Файл проекта не содержит корректный JSON.' : error.message);
@@ -613,7 +619,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '0.6.0', versionMethod: 1, module: id, name: tool.name,
+      version: '0.7.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,
@@ -847,8 +853,8 @@
     const references=guide.list.flatMap(row=>row.ids.map(id=>({
       title:tools[id].name,group:row.code,route:id,haystack:row.code
     })));
-    const entries = [...(query.trim()?references:[]), ...Object.entries(pages).map(([id, page]) => ({
-      title: page.name, group: page.group, route: id, haystack: `${page.name} ${page.nav} ${page.subtitle || ''}`
+    const entries = [{title:'Конструктор кинематических схем',route:'motion',group:'ТММ',haystack:tools.motion.workspace+' '+tools.motion.nav},...(query.trim()?references:[]), ...Object.entries(pages).map(([id, page]) => ({
+      title: page.name, group: page.group, route: id==='motion'?'motion/crank':id, haystack: `${page.name} ${page.nav} ${page.subtitle || ''}`
     })), ...attachments, ...catalog].filter(item => matches(item.haystack, query)).slice(0, 14);
     document.getElementById('search-results').innerHTML = entries.length ? entries.map(item =>
       `<a class="search-hit" href="#${item.route}"><span>${text(item.title)}</span><small>${text(item.group)}</small></a>`).join('')
@@ -871,6 +877,7 @@
     stopMotion();
     viewport?.destroy();viewport=null;manual.close();
     studio?.destroy(); studio=null;
+    mechanism?.destroy();mechanism=null;
     lab.close();
     if (resizeObserver) resizeObserver.disconnect();
     closeNav();
@@ -887,6 +894,14 @@
     if (id === 'handbook') renderHandbook(target);
     else if (id === 'catalog') renderCatalog(target);
     else if (id === 'guide') renderGuide();
+    else if(id==='motion'&&!target){
+      state={id};
+      document.title='Конструктор кинематических схем | Softneer';
+      mechanism=SoftneerKinematicEditor.mount(main,{
+        saved:read('kinematics'),save:m=>write('kinematics',m),announce,download,fromCrank:pendingCrank
+      });
+      pendingCrank=null;
+    }
     else renderTool(id, guide.cases.find(c=>c.id===id&&c.key===target));
   }
 
@@ -995,6 +1010,16 @@
         evaluate();
         const rowIndex = action === 'add-row' ? state.raw.rows.length - 1 : Math.min(Number(index), state.raw.rows.length - 1);
         main.querySelector(`[data-row="${rowIndex}"]`)?.focus();
+        break;
+      }
+      case 'to-scheme': {
+        freezeModel();
+        if(!state.result){announce('Сначала исправьте данные механизма.');break;}
+        const {radius,rod}=state.input;
+        try{
+          pendingCrank=SoftneerMechanism.normalize(SoftneerMechanism.presets.crank(radius,rod,state.theta));
+          location.hash='motion';
+        }catch(e){announce(e.message);}
         break;
       }
       case 'motion-play': playMotion(); break;

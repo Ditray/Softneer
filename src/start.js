@@ -69,8 +69,8 @@
       const links=ids.filter(id=>Object.hasOwn(tools,id)).filter(id=>{
         const tool=tools[id];
         const codes=guide.list.filter(row=>row.ids.includes(id)).map(r=>r.code);
-        return matches([label,tool.name,tool.subtitle,...codes].join(' '),state.query);
-      }).map(id=>`<a href="#${id}" title="${text(tools[id].subtitle)}">${mark(tools[id].icon)}<span>${text(tools[id].nav)}</span>${mark('chevron')}</a>`).join('');
+        return matches([label,tool.nav,tool.workspace,tool.name,tool.subtitle,...codes].join(' '),state.query);
+      }).map(id=>`<a href="#${id}" title="${text(tools[id].workspace||tools[id].subtitle)}">${mark(tools[id].icon)}<span>${text(tools[id].nav)}</span>${mark('chevron')}</a>`).join('');
       return links?[`<section class="tool-group"><h2>${label==='Рабочее пространство'?'Сборки и узлы':text(label)}</h2><div>${links}</div></section>`]:[];
     });
     main.querySelector('#guide-list').innerHTML=results.join('')||'<p class="empty">Нет подходящих модулей. Проверьте раздел или измените запрос.</p>';

@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'0.6');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'0.7');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -66,9 +66,11 @@ async function close(){
  if(proc)await until(()=>proc.exitCode!==null||proc.signalCode,'app exit',12000);
 }
 async function go(id){
+ if(id==='motion')id='motion/crank';
+ if(id==='kinematics')id='motion';
  await runJS('location.hash='+JSON.stringify(id));
  const selector=id.split('/')[0];
- await until(()=>runJS("document.querySelector('.nav-link[aria-current]')?.hash==='#"+selector+"'&&location.hash==='#"+id+"'&&"+(id.includes('/')?"!!document.querySelector('#check-results td')":"!document.querySelector('#check-results')")),'navigate '+id);
+ await until(()=>runJS("document.querySelector('.nav-link[aria-current]')?.hash==='#"+selector+"'&&location.hash==='#"+id+"'&&"+(id==='motion'?"!!document.querySelector('#kn-svg')":id==='motion/crank'?"!!document.querySelector('#motion-angle')":id.includes('/')?"!!document.querySelector('#check-results td')":"!document.querySelector('#check-results')")),'navigate '+id);
  await pause(55);
 }
 async function snap(name){
@@ -102,8 +104,53 @@ async function details(){
   values:[...document.querySelectorAll('.metric-value')].map(e=>e.textContent),
   error:document.querySelector('#calc-notice.error')?.textContent||''})`);
 }
+async function kinematics(){
+ await go('kinematics');
+ const dof=()=>runJS("document.querySelector('.kn-dof strong').textContent");
+ const change=(selector,value)=>runJS("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}))})()");
+ assert.equal(await dof(),'1');
+ await edit('#kn-range',120);
+ await click('[data-kin=play]');
+ await until(()=>runJS("Number(document.querySelector('#kn-range').value)>135"),'planar animation');
+ await click('[data-kin=play]');
+ assert.ok((await save('[data-kin=csv]','trajectory-C.csv')).split('\n').length>=61);
+ assert.ok(await runJS("(()=>{const s=document.querySelector('#kn-svg'),r=s.getBoundingClientRect();return [...s.querySelectorAll('[data-node]')].every(g=>{const b=g.getBoundingClientRect();return b.left>=r.left&&b.top>=r.top&&b.bottom<=r.bottom&&b.right<=r.right})})()"));
+ await snap('kinematics');
+ await change('#kn-template','arm');assert.equal(await dof(),'2');
+ await edit('#kn-range',20);await click('[data-axis="1"]');await edit('#kn-range',-42);
+ await change('#kn-drive','0');assert.equal(await runJS("document.querySelector('#kn-range').value"),'20');
+ await snap('arm');
+ await change('#kn-template','crank');
+ await change('[data-geo=angle]','30,5');
+ assert.equal(await runJS("document.querySelector('[data-geo=angle]').value"),'30.5');
+ await click('[data-kin=help]');await click('[data-kin=close]');
+ await change('#kn-template','brace');assert.equal(await dof(),'0');
+ assert.equal(await runJS("document.querySelector('[data-kin=play]').disabled"),true);
+ await click('[data-kin=clear]');
+ const hit=async(x,y)=>{
+   const at=await runJS("(()=>{const r=document.querySelector('#kn-svg').getBoundingClientRect();return {x:r.x+r.width*"+x+",y:r.y+r.height*"+y+"}})()");
+   for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...at});
+ };
+ await click('[data-mode=fixed]');await hit(.25,.65);
+ await click('[data-mode=hinge]');await hit(.52,.3);
+ await click('[data-mode=bar]');await hit(.25,.65);await hit(.52,.3);
+ assert.equal(await dof(),'1');
+ await click('[data-kin=undo]');assert.equal(await dof(),'0');
+ await click('[data-kin=redo]');assert.equal(await dof(),'1');
+ await change('#kn-template','arm');
+ const file=JSON.parse(await save('#project-save','project.softneer.json'));
+ assert.equal(file.kinematics.links.length,2);
+ await click('[data-kin=clear]');await openFile('#project-input',path.join(dl,'project.softneer.json'));
+ assert.equal(await dof(),'2');
+ await go('motion');await edit('#motion-angle','92');await click('[data-action=to-scheme]');
+ await until(()=>runJS("!!document.querySelector('#kn-svg')"),'crank geometry');
+ assert.equal(await dof(),'1');assert.ok(await runJS("document.querySelector('#kn-value').textContent.startsWith('92 ')"));
+ await click('[data-kin=undo]');assert.equal(await dof(),'2');
+ passed('Planar motion, playback, CSV, independent drives, manual construction, undo, project and crank transfer');
+}
 async function main(){
  const info=await start();passed('Windows desktop launch',info);
+ await kinematics();
  await go('guide');await snap('01-guide');
  assert.equal(await runJS("document.querySelectorAll('.tool-group a').length"),71);
  await click('[data-action=guide-tab][data-value=all]');
@@ -134,11 +181,13 @@ async function main(){
  for(const id of ['assembly','gear','helical','compression','extension','hydraulic','motion']){
    await go(id);
    if(await runJS("document.querySelector('.scene').hidden"))await click('[data-dimension]');
-   const signature=()=>runJS("document.querySelector('.scene canvas').toDataURL().slice(-900)");
+   const signature=async()=>require('node:crypto').createHash('sha256')
+     .update(await runJS("document.querySelector('.scene canvas').toDataURL()")).digest('hex');
    assert.equal(await runJS("document.querySelector('.scene-error').textContent"),'',id);
    const before=await signature();
-   await click('[data-play]');await pause(320);await click('[data-play]');
-   assert.notEqual(before,await signature(),id);
+   await click('[data-play]');
+   await until(async()=>before!==await signature(),'animated frame '+id,5000);
+   await click('[data-play]');
    if(id==='motion'){
      await edit('.playbar input','90');
      assert.equal(await runJS("document.querySelector('#motion-angle').value"),'90');
@@ -287,10 +336,11 @@ async function main(){
  await go('joint');await click('[data-action=variants]');assert.ok(await runJS("!!document.querySelector('[data-variant]')"));await click('[data-lab=close]');
  await go('network');assert.equal(await runJS("document.querySelector('#system-select').value"),'split');
  await go('catalog');await until(()=>runJS("!!document.querySelector('[data-action=own-download]')"),'durable STEP');await snap('05-durable');
- passed('Relaunch with saved rpm and STEP');
+ await go('kinematics');assert.equal(await runJS("document.querySelector('.kn-dof strong').textContent"),'2');
+ passed('Relaunch with saved rpm, linkage and STEP');
  const overflow=[];
  await send('Emulation.setDeviceMetricsOverride',{width:760,height:610,deviceScaleFactor:1,mobile:false});
- for(const id of ['guide','joint','assembly','helical','network','circuit','catalog']){
+ for(const id of ['guide','joint','assembly','helical','network','circuit','catalog','kinematics']){
    await go(id);const px=await runJS("document.documentElement.scrollWidth-innerWidth");
    if(px>1)overflow.push([id,px]);
  }
