@@ -184,7 +184,7 @@
       if(id==='motion')rows.push(['Угол кривошипа',input.theta,'°']);
       const dataTable=(labels,rows)=>`<table><thead><tr>${labels.map(l=>`<th>${text(l)}</th>`).join('')}</tr></thead><tbody>`+
         rows.map(row=>'<tr>'+row.map(v=>`<td>${text(typeof v==='number'?format(v,7):v)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
-      const canvas=document.querySelector('#plot');
+      const canvas=document.querySelector('.scene:not([hidden]) canvas')||document.querySelector('#plot');
       const drawing=canvas?.width && canvas.height?`<img alt="Расчётная схема" src="${canvas.toDataURL()}">`:'';
       const notice=document.querySelector('#calc-notice').textContent;
       const name=text(tool.name);
@@ -193,12 +193,12 @@
       table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #cad7e4;padding:6px;white-space:pre-wrap;overflow-wrap:anywhere}
       tr{break-inside:avoid}th{background:#edf4fa;text-align:left}img{margin-top:16px;max-width:100%;max-height:380px}strong{color:#953d16}
       @media print{@page{size:landscape}body{margin:0}table{font-size:10px}}</style>
-      <p>Softneer 0.5 · ${new Date().toLocaleString('ru-RU')}</p><h1>${name}</h1>
+      <p>Softneer 0.6 · ${new Date().toLocaleString('ru-RU')}</p><h1>${name}</h1>
       <strong>${text(notice)}</strong><h2>Результаты</h2>${dataTable(['Показатель','Значение','Единица'],metrics.map(m=>[m.label,m.value,m.unit||'']))}
       ${drawing}<h2>Исходные данные</h2>${dataTable(['Параметр','Значение','Единица'],rows)}
       ${input.rows?dataTable(tool.rows.labels,input.rows.map(r=>tool.rows.fields.map(f=>r[f.key]))):''}
       <h2>Подробности</h2>${document.querySelector('#details').innerHTML}
-      <h2>Методика и ограничения</h2><p>${text(tool.method)}</p><p>${text(tool.note)}</p><p>${tool.sources.map(s=>text(s.join(' · '))).join('<br>')}</p></html>`;
+      <h2>Как читать результат</h2><p>${text(root.SoftneerReference.interpretation[id])}</p><h2>Методика и ограничения</h2><p>${text(tool.method)}</p><p>${text(tool.note)}</p><p>${tool.sources.map(s=>text(s.join(' · '))).join('<br>')}</p></html>`;
       download(body,`softneer-${id}.html`,'text/html;charset=utf-8');
     }
     return {series,variants,reportHTML,close(){stop();if(dialog.open)dialog.close();}};

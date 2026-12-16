@@ -100,7 +100,11 @@
   };
 
   let state = {};
-  let studio;
+  let studio,viewport;
+  const reference=window.SoftneerReference;
+  const manual=reference.mount(main,()=>state,freezeModel,links,format);
+  const bench=window.SoftneerWorkbench;
+  const hasScene=id=>window.SoftneerGeometry.supported.includes(id);
   const lab=window.SoftneerLab.create({text,format,download,button,get:()=>state,
     update:updateModel,parse:parseDraft,read,write,announce});
   let resizeObserver;
@@ -166,7 +170,7 @@
     if (def.multiline) input = `<textarea ${prop} spellcheck="false" maxlength="${spectrum.maxTextLength}">${text(value)}</textarea>`;
     const shell = `<div class="field-shell">${input}${def.unit ? `<span>${text(def.unit)}</span>` : ''}</div>`;
     return rowIndex === undefined
-      ? `<div class="field${def.wide ? ' form-wide' : ''}"${def.mode ? ` data-mode="${def.mode}" data-mode-key="${def.modeKey || 'mode'}"` : ''}><label for="${id}">${text(label)}</label>${shell}</div>`
+      ? `<div class="field${def.wide ? ' form-wide' : ''}"${def.mode ? ` data-mode="${def.mode}" data-mode-key="${def.modeKey || 'mode'}"` : ''}><div class="field-label"><label for="${id}">${text(label)}</label>${reference.hint(def.key,label)}</div>${shell}</div>`
       : shell;
   }
 
@@ -174,7 +178,7 @@
     const { labels, fields, names, fixed, min = 1, max = 24 } = state.tool.rows;
     const data = state.raw.rows;
     const actions = (i) => `<td><button type="button" class="icon-button" data-action="delete-row" data-index="${i}" aria-label="Удалить строку ${i + 1}"${data.length <= min ? ' disabled' : ''}>${svg('trash')}</button></td>`;
-    return `<div class="table-wrap"><table class="edit-table${fixed ? ' fixed' : ''}${fields.length >= 5 ? ' wide-table' : ''}"><thead><tr>${names ? '<th scope="col">Элемент</th>' : ''}${labels.map(label => `<th scope="col">${label}</th>`).join('')}${fixed ? '' : '<th scope="col" aria-label="Действия"></th>'}</tr></thead>
+    return `<div class="table-wrap"><table class="edit-table${fixed ? ' fixed' : ''}${fields.length >= 5 ? ' wide-table' : ''}"><thead><tr>${names ? '<th scope="col">Элемент</th>' : ''}${labels.map((label,j) => `<th scope="col">${text(label)} ${reference.hint(fields[j].key,label,true)}</th>`).join('')}${fixed ? '' : '<th scope="col" aria-label="Действия"></th>'}</tr></thead>
       <tbody>${data.map((row, i) => `<tr>${names ? `<th scope="row">${names[i]}</th>` : ''}${fields.map((def, j) => `<td>${field(def, row[def.key], i, labels[j])}</td>`).join('')}${fixed ? '' : actions(i)}</tr>`).join('')}</tbody></table></div>
       ${fixed ? '' : `<div class="form-actions"><button type="button" class="button" data-action="add-row"${data.length >= max ? ' disabled' : ''}>${mark('plus')}Добавить строку</button></div>`}`;
   }
@@ -194,8 +198,8 @@
     if (id === 'motion') {
       return { top: '', bottom: `<div class="motion-controls">
         <button type="button" class="button" data-action="motion-play" aria-pressed="false">${mark('play')}Пуск</button>
-        <input type="range" id="motion-angle" min="0" max="360" step="1" value="45" aria-label="Угол кривошипа">
-        <output id="motion-degrees" for="motion-angle">45°</output></div>` };
+        <input type="range" data-angle="theta" id="motion-angle" min="0" max="360" step="1" value="45" aria-label="Угол кривошипа">
+        <output id="motion-degrees" for="motion-angle">45°</output>${reference.hint('theta','Угол кривошипа')}</div>` };
     }
     const views = tools[id].views;
     return { top: views ? tabButtons(views, views[0][0], 'chart-view') : '', bottom: '' };
@@ -250,6 +254,7 @@
   }
 
   function renderTool(id, example) {
+    viewport?.destroy();viewport=null;manual.close();
     studio?.destroy(); studio=null;
     const tool = tools[id];
     const defaults = defaultInput(tool);
@@ -267,9 +272,9 @@
       for (let i=actions.length-1;i>=0;i--) if (actions[i][0].endsWith('-transfer')) actions.splice(i,1);
     }
     state = { id, tool, raw, example, view: tool.views?.[0]?.[0] ?? 'pair', theta: raw.theta??45, playing: false };
-    main.innerHTML = `<div class="page">
-      ${pageHeader(tool, tool.subtitle, '')}
-      <div class="calc-toolbar">${button('study', 'Серия расчётов', 'activity')}
+    main.innerHTML = `<div class="page calc-page">
+      <div class="calc-title"><h1>${text(tool.name)}</h1>${button('manual','Справка · F1','book')}</div>
+      <div class="calc-toolbar">${button('calculate','Рассчитать · F5','play')}${button('study', 'Серия расчётов', 'activity')}
         ${example?'':button('variants', 'Сравнить варианты', 'layers')}
         ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}</div>
       ${example?`<section class="panel reference-box">
@@ -278,10 +283,10 @@
           ${button('use-example','Заменить данные раздела','layers')}</div></div>
         <div class="table-wrap" id="check-results"></div>
         <p>Изменения примера хранятся до выхода из него. Сравнение относится только к строкам таблицы. Для прочих полей могли использоваться значения по умолчанию.</p></section>`:''}
-      <div class="metrics" id="metrics"  aria-label="Основные результаты"></div>
       <div class="workspace${tool.studio ? ' interactive' : ''}${tool.wide ? ' wide-form' : ''}">
         <section class="panel">
           <div class="panel-head">${sectionHeading('input', 'Исходные данные')}
+            ${tool.rows&&tool.fields.length?'<button type="button" class="button" data-jump>Таблица ↓</button>':''}
             ${button('reset', 'Сброс', 'refresh')}</div>
           <div class="panel-body">
             <form id="parameters" novalidate>
@@ -300,19 +305,29 @@
                 ${id === 'sizing' ? '<select class="button" id="transfer-candidate" aria-label="Вариант для передачи данных"></select>' : ''}
                 ${actions.map(([action, label, icon]) => button(action, label, icon, 'transfer-button')).join('')}</div>
             </form>
-            <div class="notice" id="calc-notice" role="status"></div>
+
           </div>
         </section>
-        <section class="panel plot-panel"><div class="panel-head plot-head">${sectionHeading(tool.icon, plotTitle)}${controls.top}</div>
+        <section class="panel plot-panel"><div class="panel-head plot-head">${sectionHeading(tool.icon, plotTitle)}
+          ${hasScene(id)?'<button type="button" class="button dimension" data-dimension aria-pressed="false">'+mark('cube')+'3D · Модель</button>':''}</div>
+          <div class="plane">${controls.top?'<div class="switches">'+controls.top+'</div>':''}
           ${tool.studio ? '<div id="studio"></div>' : `<div class="plot"><div class="plot-tag">${plotCaption}</div><canvas id="plot" role="img" aria-label="${plotTitle}"></canvas></div>`}
           ${controls.bottom ? `<div class="plot-footer">${controls.bottom}</div>` : ''}
+          </div>${hasScene(id)?window.SoftneerViewport.markup():''}
         </section>
       </div>
       <section class="panel detail">
-        <div class="panel-head">${sectionHeading('layers', 'Подробности расчёта')}</div>
+        <div class="result-head">
+          <button data-result="summary" aria-pressed="true">Результаты</button>
+          <button data-result="details" aria-pressed="false">Подробно</button>
+          <button data-result="notice" aria-pressed="false">Сообщения <b></b></button>
+          <button data-result="method" aria-pressed="false">Методика</button>
+        </div>
+        <div class="notice" id="calc-notice" role="status"></div>
+        <div class="metrics" id="metrics" aria-label="Основные результаты"></div>
         <div class="panel-body">
           <div class="table-wrap" id="details"></div>
-          <p class="method">${tool.method}${tool.sources.length ? ' ' + links(tool.sources) : ''}</p>
+          <p class="method"><strong>Как читать результат</strong><br>${text(reference.interpretation[id])}<br><br><strong>Метод расчёта</strong><br>${tool.method}${tool.sources.length ? ' ' + links(tool.sources) : ''}</p>
         </div>
       </section>
     </div>`;
@@ -329,7 +344,14 @@
       get:()=>state,update:updateModel,transfer:transferTo
     });
     if(id==='network')syncTemplate();
+    if(hasScene(id))viewport=window.SoftneerViewport.mount(main.querySelector('.plot-panel'),()=>state,freezeModel,angle=>{
+      showMotionAngle(angle);
+      evaluate({frame:true,fromScene:true});
+      if(!state.example)write('motion',state.raw);
+    });
+    bench.bind(main,tool,reference);
     evaluate();
+    if((id==='gear'||id==='helical')&&!example&&state.profiles.pinion&&state.profiles.wheel)main.querySelector('[data-dimension]').click();
     if(studio)return;
     const canvas = main.querySelector('#plot');
     if ('ResizeObserver' in window) {
@@ -385,7 +407,7 @@
     }
   }
 
-  function evaluate({ frame = false } = {}) {
+  function evaluate({ frame = false, fromScene = false } = {}) {
     const { tool, id } = state;
     if (!tool) return false;
     const input = parseDraft(tool,state.raw,id);
@@ -420,10 +442,12 @@
     }
     showReference(result);
     renderMetrics(result ? state.metrics : emptyMetrics());
-    if (!frame) {
+    if (!frame || !state.playing) {
       main.querySelector('#details').innerHTML = result ? detailsMarkup(id, result, input) : '<p class="empty">Исправьте входные параметры, чтобы получить результаты.</p>';
     }
     updateButtons();
+    if(!fromScene)viewport?.refresh();
+    bench.status(main,error,warnings);
     redrawPlot();
     return Boolean(result);
   }
@@ -501,7 +525,7 @@
   function redrawPlot() {
     if(studio){studio.render(state);return;}
     const canvas = document.getElementById('plot');
-    if (!canvas || !state.tool) return;
+    if (!canvas || !state.tool || !canvas.clientWidth) return;
     if (state.id==='variable' && state.result && state.view==='shape') {
       Draw.centrodes(canvas,state.result.centrodes,state.input.a);
       return;
@@ -524,7 +548,7 @@
   function updateButtons() {
     const report = main.querySelector('[data-action=report]');
     if (report) report.disabled = !state.result;
-    main.querySelectorAll('.calc-toolbar .button').forEach(el=>{el.disabled=!state.result;});
+    main.querySelectorAll('.calc-toolbar .button:not([data-action=calculate]):not([data-action=variants])').forEach(el=>{el.disabled=!state.result;});
     main.querySelectorAll('.transfer-button').forEach(button => { button.disabled = !state.result; });
     const driveOpen=main.querySelector('[data-action=drive-open]');
     if(driveOpen && state.result?.pressureReserve<0)driveOpen.disabled=true;
@@ -549,6 +573,8 @@
   }
 
   function freezeModel(){
+    viewport?.stop();
+    if(state.id==='motion'&&!state.example)write('motion',state.raw);
     if(state.playing)stopMotion();
     studio?.stop?.();
   }
@@ -587,7 +613,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '0.5.0', versionMethod: 1, module: id, name: tool.name,
+      version: '0.6.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,
@@ -595,7 +621,7 @@
       rowLabels: tool.rows?.labels, rowNames: tool.rows?.names, assumptions: tool.note,
       metrics: metrics.map(({ label, value, unit }) => ({ label, value, unit })), details: clean,
       messages: document.getElementById('calc-notice').textContent,
-      method: tool.method, sources: tool.sources.map(([name, url]) => ({ name, url }))
+      method: tool.method, interpretation: reference.interpretation[id], sources: tool.sources.map(([name, url]) => ({ name, url }))
     };
     const json = JSON.stringify(report, (key, value) => value === Infinity ? 'Infinity' : value, 2);
     download(json, `softneer-${id}.json`, 'application/json');
@@ -843,11 +869,13 @@
     const id = Object.hasOwn(pages, path) ? path : 'guide';
     const page = pages[id];
     stopMotion();
+    viewport?.destroy();viewport=null;manual.close();
     studio?.destroy(); studio=null;
     lab.close();
     if (resizeObserver) resizeObserver.disconnect();
     closeNav();
     nav.innerHTML = navMarkup(id);
+    bench.tree(id,read,tools,text);
     const currentLink = nav.querySelector('[aria-current]');
     if (currentLink && currentLink.offsetWidth) {
       const top=currentLink.getBoundingClientRect().top;
@@ -866,6 +894,11 @@
     const { action, value, index } = control.dataset;
     if(['study','variants','html','report'].includes(action))freezeModel();
     switch (action) {
+      case 'calculate':
+        freezeModel();
+        if(evaluate())announce('Расчёт обновлён');
+        break;
+      case 'manual':manual.open();break;
       case 'load-system': {
         if (state.id!=='network') break;
         const template=guide.systems.find(v=>v.key===main.querySelector('#system-select').value);
@@ -1192,5 +1225,6 @@
     if (state.id === 'catalog') renderParts();
     else if (!('ResizeObserver' in window)) redrawPlot();
   });
+  bench.init(main,read,write,exportProject,()=>state,text);
   route();
 })();

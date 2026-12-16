@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'0.5');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'0.6');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -110,15 +110,73 @@ async function main(){
  assert.equal(await runJS("document.querySelectorAll('.guide-row').length"),47);
  await click('[data-action=guide-tab][data-value=cases]');
  const cases=await runJS("[...document.querySelectorAll('.guide-row > a')].map(a=>a.hash.slice(1))");assert.equal(cases.length,12);
- const ids=await runJS("[...document.querySelectorAll('.nav-link')].map(a=>a.hash.slice(1)).filter(s=>!['guide','catalog','handbook'].includes(s))");
+ const ids=await runJS("[...document.querySelectorAll('#navigation .nav-link')].map(a=>a.hash.slice(1)).filter(s=>!['guide','catalog','handbook'].includes(s))");
  assert.equal(new Set(ids).size,71);
- const forms=[];
+ const forms=[];let tips=0;
  for(const id of ids){
   await go(id);const data=await details();
   if(!data.ok||!data.values.length||data.error)throw Error(id+' '+JSON.stringify(data));
+  const covered=await runJS(`(()=>{
+    const schema=SoftneerReference.fields(SoftneerTools['${id}']);
+    const buttons=[...document.querySelectorAll('#parameters .hint')];
+    if(buttons.length!==schema.length)throw Error('Missing input tips '+location.hash);
+    document.querySelector('[data-action=manual]').click();
+    const count=document.querySelectorAll('.manual article svg').length;
+    document.querySelector('.manual').close();
+    if(count!==buttons.length)throw Error('Missing reference '+location.hash);
+    return count;
+  })()`);
+  tips+=covered;
   forms.push({id,...data});
  }
  passed('71 calculator forms',forms);
+ assert.equal(tips,632);passed('Illustrated fields and manual pages',tips);
+ for(const id of ['assembly','gear','helical','compression','extension','hydraulic','motion']){
+   await go(id);
+   if(await runJS("document.querySelector('.scene').hidden"))await click('[data-dimension]');
+   const signature=()=>runJS("document.querySelector('.scene canvas').toDataURL().slice(-900)");
+   assert.equal(await runJS("document.querySelector('.scene-error').textContent"),'',id);
+   const before=await signature();
+   await click('[data-play]');await pause(320);await click('[data-play]');
+   assert.notEqual(before,await signature(),id);
+   if(id==='motion'){
+     await edit('.playbar input','90');
+     assert.equal(await runJS("document.querySelector('#motion-angle').value"),'90');
+   }
+   await click('[data-cam=front]');await click('[data-cam=iso]');
+   if(['gear','assembly','helical','motion'].includes(id))await snap('3d-'+id);
+   await click('[data-dimension]');
+   await until(()=>runJS("document.querySelector('#plot').clientWidth>0"),'return to plane');
+ }
+ passed('7 animated models, projection and return to 2D');
+ await go('gear');
+ await runJS("document.querySelector('#field-angle').focus()");
+ const key=async (key,modifiers=0)=>{
+   for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key,code:key,modifiers,windowsVirtualKeyCode:key==='F1'?112:116});
+   await pause(120);
+ };
+ await key('F1');
+ assert.ok(await runJS("document.querySelector('#field-tip').textContent.includes('касательной')"));
+ await key('F1',8);
+ assert.ok(await runJS("document.querySelector('.manual[open]').textContent.includes('Как читать результат')"));
+ await click('.manual .icon-button');await key('F5');
+ assert.equal(await runJS("document.querySelector('#toast').textContent"),'Расчёт обновлён');
+ await click('#tree-toggle');assert.ok(await runJS("document.body.classList.contains('no-tree')"));await click('#tree-toggle');
+ await click('[data-tree=project-tree]');assert.ok(await runJS("!!document.querySelector('#project-tree [href=\"#gear\"]')"));await click('[data-tree=navigation]');
+ passed('F1, Shift+F1, F5, tree tabs and collapse');
+ await click('[data-hint=angle]');
+ assert.equal(await runJS("!document.querySelector('#field-tip').hidden"),true);await snap('tips');
+ await edit('#field-module','');
+ assert.ok(await runJS("!!document.querySelector('.scene-error').textContent"));
+ await edit('#field-module','2.5');await click('[data-action=calculate]');
+ assert.equal(await runJS("document.querySelector('.scene-error').textContent"),'');
+ const solidReport=await save('[data-action=html]','softneer-gear.html');
+ assert.ok(solidReport.includes('Как читать результат')&&solidReport.includes('data:image/png'));
+ await go('assembly');await click('#row-editor [data-hint=mode]');
+ assert.ok(await runJS("document.querySelector('#field-tip').textContent.includes('постоянно')"));
+ await click('[data-action=manual]');await snap('manual');await click('.manual .icon-button');
+ await click('[data-result=details]');await click('[data-result=method]');await click('[data-result=summary]');
+ passed('Field help, table help, workbench tabs and invalid 3D input');
  await go('joint');await click('[data-action=reset]');await snap('06-joint');
  await click('[data-joint=play]');await pause(110);await click('[data-action=study]');
  const locked=await runJS("document.querySelector('#field-load').value");await pause(250);

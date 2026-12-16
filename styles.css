@@ -407,3 +407,163 @@ h1 {font-size:clamp(23px,2.4vw,36px);letter-spacing:-.036em}
 }
 
 .storage-alert{margin:8px 14px 0 calc(var(--sidebar) + 14px)}
+/* Desktop workbench. Keep compact controls separate from the drawing palette. */
+:root {
+  --ink:#152638;--muted:#52677b;--subtle:#586e83;--navy:#101c2c;
+  --line:#d7e1e9;--background:#eef3f7;--blue:#1257ae;--accent:#59dec9;
+  --bar:48px;--shadow:0 1px 2px #12263908;--sans:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+}
+body {font-variant-numeric:tabular-nums}
+button,.button,.tab-button,.search-button,.icon-button {font-weight:500}
+button:focus-visible,summary:focus-visible,a:focus-visible {outline-width:2px;outline-offset:1px}
+.sidebar {background:linear-gradient(180deg,#142439,#101c2b 62%);border:0;scrollbar-color:#40536a transparent;scrollbar-width:thin}
+.brand {padding:15px 16px 16px;gap:10px}
+.brand-symbol {border-radius:11px;background:var(--accent);box-shadow:inset 0 1px 3px #ffffff77;width:33px;height:33px}
+.brand strong {font-weight:650;font-size:21px}
+.brand small {font-size:8px;letter-spacing:1.55px}
+.tree-tabs {display:flex;margin:0 12px 14px;padding:3px;border-radius:7px;background:#0a1728;border:1px solid #273951}
+.tree-tabs button {flex:1;background:none;color:#b1c3d6;border:0;border-radius:5px;font-size:12px;padding:6px}
+.tree-tabs button[aria-pressed=true] {background:#2b405b;color:white;box-shadow:0 1px 3px #0002}
+.nav-title {font:600 10px var(--sans);letter-spacing:1px;color:#90a8be;margin:13px 10px 6px}
+.nav-group {margin:0 10px 3px}
+.nav-link,details.nav-group summary {min-height:31px;padding:7px 8px;gap:7px;font-size:12px;border-radius:6px}
+.nav-link .icon {width:15px;height:15px}
+.nav-link[aria-current=page] {background:#1d3d50;color:#d9fffa;border-color:#295266;box-shadow:inset 3px 0 var(--accent)}
+details.nav-group[open] {background:#0b152333;border-radius:8px;padding-bottom:4px}
+details.nav-group .nav-link {margin:0 0 0 9px}
+#project-tree {color:#b4cbe0;font-size:12px;padding:0 10px}
+#project-tree>button {display:block;border:0;background:none;text-align:left;color:#a6d8d1;padding:6px 6px 6px 24px;overflow-wrap:anywhere}
+#project-tree>button:hover {color:#fff}
+.topbar {padding:0 18px;gap:9px}
+.topbar .button,.search-button {padding:6px 10px;font-size:12px}
+.search-button {background:#f7f9fc}
+#tree-toggle {border:0;width:25px}
+@media(min-width:861px){
+  body.no-tree {--sidebar:0px}
+  .no-tree .sidebar {display:none}
+}
+@media(max-width:860px){#tree-toggle{display:none}.breadcrumb>span {display:none}}
+.main {padding:16px 18px 38px}
+.page {max-width:1700px}
+h1 {font-weight:650;font-size:26px;letter-spacing:-.03em}
+.guide-page .eyebrow {color:#136b68}
+.guide-page .page-head {align-items:center}
+.guide-page .launch-grid {gap:12px;margin:12px 0 0}
+.guide-page .launch {border-radius:10px}
+.launch>div {padding:11px 14px}
+.launch h2 {font-size:15px}
+.launch:hover h2 {color:var(--blue)}
+.launch .blueprint {height:clamp(115px,15vh,185px)}
+.tool-group>div {border-radius:8px}
+.tool-group a {padding:10px 12px;font-size:12.5px}
+.tool-group a [data-icon] {color:#2670ba}
+.calculating .main {padding:10px 14px 36px}
+.calc-page {--workspace-h:clamp(404px,calc(100vh - 301px),860px)}
+.calc-title {display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.calc-title h1 {font-size:21px;line-height:1.24;margin:0}
+.calc-title button {margin-left:auto;white-space:nowrap;color:#41617e;background:none;border-color:transparent}
+.calc-title button:hover {background:#fff;border-color:var(--line)}
+.calc-toolbar {margin-bottom:9px;gap:5px}
+.calc-page .button {padding:6px 9px;min-height:30px;font-size:12px;gap:6px}
+.calc-toolbar button:first-child,.button.primary {background:#165bb4;border-color:#165bb4}
+.calc-toolbar button:first-child:hover,.button.primary:hover {background:#114b96;border-color:#114b96}
+.calc-page .workspace {display:grid;grid-template-columns:minmax(330px, .87fr) minmax(0,1.23fr);gap:10px;align-items:stretch}
+.calc-page .panel {border-radius:8px;overflow:hidden}
+.calc-page .panel-head {min-height:43px;background:#fbfcfe;padding:6px 12px}
+.calc-page .panel-head h2 {font-size:13px;font-weight:650;letter-spacing:.005em}
+.calc-page .panel-head h2 .icon {width:16px;height:16px}
+.workspace>.panel:first-child .panel-head .button:first-of-type {margin-left:auto}
+.workspace>.panel:first-child .panel-head .button {font-size:11px;min-height:26px;padding:4px 7px}
+.calc-page .workspace>.panel {display:flex;flex-direction:column;position:static;height:var(--workspace-h)}
+.workspace>.panel>.panel-body,.plane,.scene {overflow:auto;scrollbar-width:thin;scrollbar-color:#afc2d3 transparent}
+.workspace>.panel>.panel-body {padding:12px 13px}
+.calc-page .form-grid {gap:10px 13px}
+.field-label {display:flex;align-items:flex-start;gap:5px;line-height:1.3}
+.field-label label {font-weight:500;font-size:12px;margin:0 0 4px;color:#2f485e;overflow-wrap:anywhere}
+.hint {display:inline-flex;justify-content:center;align-items:center;vertical-align:middle;border:1px solid #aebfd0;color:#526b84;background:#f8fbff;font:600 10px/1 var(--sans);width:15px;height:15px;padding:0;border-radius:50%;flex:none;cursor:help}
+.hint:hover,.hint[aria-describedby] {background:var(--blue);color:white;border-color:var(--blue)}
+.field-shell {background:#fff;border-color:#c8d6e3;border-radius:5px;box-shadow:0 1px 2px #10376006}
+.field-shell input,.field-shell select {height:31px}
+.field-shell input {font:13px var(--mono);color:#16345a}
+.field-shell span {font:11px var(--sans);color:#4a637b}
+.field-shell:focus-within {box-shadow:0 0 0 2px #2264c91c;border-color:#3979bf}
+.edit-table th {font-size:11px}
+.form-note {line-height:1.5;font-size:11.5px;border-left:2px solid #b2cade;padding-left:9px}
+.form-actions {gap:6px}
+#parameters button[type=submit] {display:none}
+.plot-panel .switches {padding:6px 10px}
+.calc-page .plot-panel .plane,.calc-page .plot-panel .scene {flex:1;min-height:0}
+.plane:not([hidden]),.scene:not([hidden]) {display:flex;flex-direction:column}
+.plane>.plot,.scene>.viewport {flex:1 0 242px}
+.plane .plot canvas,.viewport canvas {position:absolute;inset:0;display:block;width:100%;height:100%}
+.plot-tag {z-index:1;pointer-events:none}
+.plot-footer {padding:8px 11px}
+#studio .assembly-canvas,#studio .joint-map {height:clamp(228px,calc(var(--workspace-h) - 237px),560px)}
+.joint-tools,.assembly-strip {gap:5px;padding:7px 10px}
+.assembly-strip .button {font-size:11px;padding:4px 7px}
+.assembly-status {font-size:12px;padding:5px 12px}
+.assembly-editor .field-label label {flex:1}
+.button.dimension {color:#14549e;border-color:#b9d1ef;background:#eef6ff;font-size:11px;font-weight:600;min-height:26px;padding:3px 9px}
+.viewport {position:relative;overflow:hidden;background:linear-gradient(90deg,#7ec6eb0c 1px,transparent 1px),linear-gradient(#7ec6eb0c 1px,transparent 1px),radial-gradient(ellipse at 42% 42%,#23415c,#101e30 90%);background-size:27px 27px,27px 27px,auto}
+.viewport canvas {cursor:grab;touch-action:none;filter:drop-shadow(0 11px 7px #020e2044)}
+.viewport canvas:active {cursor:grabbing}
+.views {display:flex;gap:2px;position:absolute;right:10px;top:10px;padding:3px;border:1px solid #627e9673;border-radius:7px;background:#0d2032dc}
+.views button {background:none;border:0;color:#d7e8f8;padding:4px 7px;border-radius:4px;font-size:11px}
+.views button:hover {background:#34516a}
+.scene-note,.scene-error {position:absolute;left:12px;bottom:8px;color:#c6dbef;pointer-events:none;font:11px/1.5 var(--sans);background:#102236d9;border-radius:4px;padding:3px 7px;max-width:calc(100% - 24px)}
+.scene-error {top:42%;bottom:auto;color:#ffcd97;font-size:14px}
+.scene-note:empty,.scene-error:empty {display:none}
+.playbar {display:flex;align-items:center;flex-wrap:wrap;font-size:11px;gap:8px;padding:8px 11px;color:var(--subtle)}
+.playbar input {accent-color:#1963ba;flex:1;min-width:60px;width:60px}
+.playbar button {min-width:77px}
+.calc-page .detail {margin-top:10px}
+.result-head {display:flex;gap:15px;padding:0 14px;background:#fafcfe;border-bottom:1px solid var(--line);overflow:auto}
+.result-head button {flex:none;font-size:12px;font-weight:500;color:#49627a;border:0;border-bottom:2px solid transparent;padding:9px 2px 8px;background:none}
+.result-head button[aria-pressed=true] {font-weight:650;color:#1257ae;border-bottom-color:#1257ae}
+.result-head b {border-radius:10px;background:#ffe8bc;color:#79410b;padding:1px 6px}
+.detail[data-level=ok] .result-head b {background:#deede8;color:#296459}
+.detail[data-level=error] .result-head b {background:#ffe0e4;color:#952c3b}
+.detail .metrics {display:grid;margin:0;gap:0}
+.detail .metric {border:0;border-radius:0;box-shadow:none;padding:11px 15px;border-right:1px solid #e4ebf2}
+.detail .metric:last-child {border-right:none}
+.detail .metric-value {font:600 20px/1.16 var(--mono)}
+.detail .metric-icon {display:none}
+.detail .metric-label {font-size:12px;margin:0 0 6px}
+.detail:not([data-tab=summary]) .metrics,.detail:not([data-tab=details]) #details,.detail:not([data-tab=method]) .method,.detail:is([data-tab=summary],[data-tab=notice]) .panel-body {display:none}
+.detail[data-tab=notice][data-level=ok]::after {display:block;content:'Нет замечаний для текущих данных.';font-size:13px;padding:12px 16px;color:#266856}
+.detail .notice {margin:0;border:0;border-radius:0;padding:7px 13px}
+.detail:not([data-tab=notice]) .notice:not(.error):not(:empty) {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.detail .method {font-size:13px;margin:8px 0 0;border:0}
+#work-status {position:fixed;bottom:0;left:var(--sidebar);right:0;z-index:5;height:27px;display:flex;align-items:center;background:#fff;border-top:1px solid #ccdae8;color:#526b80;padding:0 16px;gap:15px;font-size:11px}
+#work-status span:last-child {margin-left:auto}
+#work-status button {color:#176550;border:0;background:none;padding:0;font:inherit;font-weight:600}
+#work-status i {display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:6px}
+#work-status[data-level=warn] button {color:#985509}
+#work-status[data-level=error] button {color:#a62339}
+#field-tip {position:fixed;z-index:100;background:white;border-radius:10px;padding:13px;width:min(295px,95vw);max-height:92vh;overflow:auto;box-shadow:0 10px 32px #0e233136,0 1px 4px #0e23311f;border:1px solid #cfdeed;font:13px/1.45 var(--sans);overflow-wrap:anywhere}
+#field-tip p {margin:0 0 8px}
+#field-tip div {display:flex;color:#165bb4;font-weight:600;gap:6px}
+#field-tip div span {font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+#field-tip svg,.manual article svg {display:block;border-radius:6px;width:100%;background:#10293f;margin:10px 0}
+.manual {padding:0;max-height:86vh;width:min(710px,94vw);max-width:94vw;overflow:auto}
+.manual .panel-head {position:sticky;top:0;background:#fff}
+.manual h2 {max-width:84%;font-size:16px}
+.manual-body {padding:3px 22px 18px;font:13px/1.55 var(--sans);overflow-wrap:anywhere}
+.manual-body h3 {margin:18px 0 7px;font-size:14px}
+.manual-body p {margin:7px 0 10px}
+.manual-rule {background:#f0f6fc;border:1px solid #dce8f4;border-radius:6px;padding:12px}
+.manual article {display:grid;grid-template-columns:30% auto;align-items:center;gap:16px;border-top:1px solid #dce5ef}
+@media(max-width:1080px){
+  .calculating .main {padding-left:9px;padding-right:9px}
+  .calc-page .workspace {grid-template-columns:minmax(295px,.9fr) minmax(0,1.1fr)}
+  .playbar span,#quick-save {display:none}
+  .calc-page .button {font-size:11px;padding:5px 7px}
+  .calc-page .form-grid {gap:10px 7px}
+}
+@media(max-width:735px){
+  .calc-page .workspace {grid-template-columns:1fr}
+  .calc-page .workspace>.panel:first-child {height:auto;max-height:480px}
+  .calc-page .plot-panel {grid-row:1}
+  #work-status span {display:none}
+  .calc-title h1 {font-size:17px}
+}

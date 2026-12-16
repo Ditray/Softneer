@@ -141,9 +141,13 @@
     bounded(target, 1, 1e8, 'Требуемый ресурс');
     const exponent = type === 'ball' ? 3 : 10 / 3;
     const revolutions = (dynamic / load) ** exponent * 1e6;
-    return { revolutions, hours: revolutions / (60 * rpm), exponent,
-      required: load * (target * 60 * rpm / 1e6) ** (1 / exponent),
-      warnings: load > dynamic / 2 ? ['P > C/2. Проверьте у изготовителя область применимости расчёта и статическую грузоподъёмность.'] : [] };
+    const hours = revolutions / (60 * rpm);
+    const required = load * (target * 60 * rpm / 1e6) ** (1 / exponent);
+    const warnings = [];
+    if (load > dynamic / 2) warnings.push('P > C/2. Проверьте у изготовителя область применимости расчёта и статическую грузоподъёмность.');
+    if (hours < target * (1 - 32 * Number.EPSILON))
+      warnings.push('Расчётный ресурс ниже заданного. Сопоставьте C с требуемой грузоподъёмностью.');
+    return { revolutions, hours, exponent, required, warnings };
   }
 
   function splineLoad({ torque, diameter, length, height, teeth, sharing, allowed }) {

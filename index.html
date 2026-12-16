@@ -31,6 +31,11 @@
   <script defer src="src/project.js"></script>
   <script defer src="src/lab.js"></script>
   <script defer src="src/start.js"></script>
+  <script defer src="src/geometry.js"></script>
+  <script defer src="src/viewport.js"></script>
+  <script defer src="src/glossary.js"></script>
+  <script defer src="src/reference.js"></script>
+  <script defer src="src/workbench.js"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body>
@@ -40,13 +45,16 @@
       <span class="brand-symbol" data-icon="gear"></span>
       <span><strong>Softneer<span class="brand-period">.</span></strong><small>ИНЖЕНЕРНАЯ СРЕДА</small></span>
     </a>
-    <nav id="navigation"></nav>
-    <div class="sidebar-footer"><span class="status-dot"></span> Локальная версия <span class="version">0.5</span></div>
+    <div class="tree-tabs"><button type="button" aria-pressed="true" data-tree="navigation">Модули</button><button type="button" aria-pressed="false" data-tree="project-tree">Проект</button></div>
+    <nav id="navigation"></nav><nav id="project-tree" hidden aria-label="Расчёты проекта"></nav>
+    <div class="sidebar-footer"><span class="status-dot"></span> Локальная версия <span class="version">0.6</span></div>
   </aside>
   <header class="topbar">
     <button class="icon-button mobile-menu" id="menu-toggle" type="button" aria-label="Меню" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
+    <button class="icon-button" id="tree-toggle" title="Панель модулей" aria-label="Панель модулей" data-icon="menu" aria-expanded="true"></button>
     <div id="breadcrumb" class="breadcrumb"></div>
     <button class="search-button" id="global-search" type="button"><span data-icon="search"></span><span>Поиск по разделам</span><kbd>⌘ K</kbd></button>
+    <button class="button" type="button" id="quick-save" title="Сохранить проект · Ctrl+S"><span data-icon="download"></span>Сохранить</button>
     <details class="project-menu" id="project-menu">
       <summary class="button"><span data-icon="layers"></span>Проект</summary>
       <div class="project-actions panel">
@@ -67,6 +75,6 @@
     <div id="search-results" class="search-results"></div>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
-  <noscript>Для расчётов включите JavaScript в браузере.</noscript>
+  <div id="work-status" hidden></div>
 </body>
 </html>
