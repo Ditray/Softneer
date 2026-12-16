@@ -13,6 +13,10 @@
       cx=(l+r)/2;cy=(b+t)/2;
       scale=Math.max(0.0001,Math.min((w-130)/Math.max(r-l,1),(h-130)/Math.max(t-b,1),nodes.length<2?3:10000));
     }
+    // Do not reframe a partially built drawing when a scrollbar appears.
+    function resize(){
+      w=svg.clientWidth;h=svg.clientHeight;
+    }
     const project=p=>({x:w/2+(p.x-cx)*scale,y:h/2-(p.y-cy)*scale});
     function world(e,snap){
       const box=svg.getBoundingClientRect();
@@ -84,7 +88,7 @@
       });
       svg.innerHTML=out;
     }
-    return {fit,contain,world,zoom,pan,paint};
+    return {fit,resize,contain,world,zoom,pan,paint};
   }
   root.SoftneerKinematicView={create};
 })(globalThis);

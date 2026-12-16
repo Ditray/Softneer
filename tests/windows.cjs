@@ -105,6 +105,7 @@ async function details(){
   error:document.querySelector('#calc-notice.error')?.textContent||''})`);
 }
 async function kinematics(){
+ await send('Emulation.setDeviceMetricsOverride',{width:1008,height:681,deviceScaleFactor:1,mobile:false});
  await go('kinematics');
  const dof=()=>runJS("document.querySelector('.kn-dof strong').textContent");
  const change=(selector,value)=>runJS("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}))})()");
@@ -127,13 +128,22 @@ async function kinematics(){
  await change('#kn-template','brace');assert.equal(await dof(),'0');
  assert.equal(await runJS("document.querySelector('[data-kin=play]').disabled"),true);
  await click('[data-kin=clear]');
- const hit=async(x,y)=>{
-   const at=await runJS("(()=>{const r=document.querySelector('#kn-svg').getBoundingClientRect();return {x:r.x+r.width*"+x+",y:r.y+r.height*"+y+"}})()");
+ const hit=async(x,y,node)=>{
+   // During construction the inspector can change height and cause the
+   // viewport to gain a scrollbar. Target the actual joint in the new frame.
+   const at=await runJS(`(async()=>{
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const el=document.querySelector('${node==null?'#kn-svg':'#kn-svg [data-node="'+node+'"] circle'}');
+     const r=el.getBoundingClientRect();
+     return {x:r.x+r.width*${x},y:r.y+r.height*${y}};
+   })()`);
    for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...at});
  };
  await click('[data-mode=fixed]');await hit(.25,.65);
  await click('[data-mode=hinge]');await hit(.52,.3);
- await click('[data-mode=bar]');await hit(.25,.65);await hit(.52,.3);
+ assert.equal(await runJS("document.querySelectorAll('#kn-svg [data-node]').length"),2);
+ await click('[data-mode=bar]');await hit(.5,.5,0);await hit(.5,.5,1);
+ assert.equal(await runJS("document.querySelectorAll('#kn-svg [data-bar]').length"),1);
  assert.equal(await dof(),'1');
  await click('[data-kin=undo]');assert.equal(await dof(),'0');
  await click('[data-kin=redo]');assert.equal(await dof(),'1');
@@ -146,6 +156,7 @@ async function kinematics(){
  await until(()=>runJS("!!document.querySelector('#kn-svg')"),'crank geometry');
  assert.equal(await dof(),'1');assert.ok(await runJS("document.querySelector('#kn-value').textContent.startsWith('92 ')"));
  await click('[data-kin=undo]');assert.equal(await dof(),'2');
+ await send('Emulation.clearDeviceMetricsOverride');
  passed('Planar motion, playback, CSV, independent drives, manual construction, undo, project and crank transfer');
 }
 async function main(){

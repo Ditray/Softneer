@@ -350,9 +350,13 @@
     },{passive:false});
     try{model=normalize(saved??presets.rocker());}
     catch(e){announce(e.message);model=presets.rocker();}
-    view.fit(model.nodes);rebuild();
+    rebuild();fitMotion();draw();
     if(fromCrank)commit(fromCrank,null,true);
-    const observer=new ResizeObserver(()=>{fitMotion();draw();});
+    const observer=new ResizeObserver(()=>{
+      view.resize();
+      if(mode==='pick'&&!drag)view.contain(state.p);
+      draw();
+    });
     observer.observe(svg);
     document.addEventListener('keydown',keydown);
     return {stop,snapshot:()=>model,destroy(){
