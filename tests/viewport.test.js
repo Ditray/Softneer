@@ -92,3 +92,23 @@ test('bearing shortfall is explicit, roundoff at exact target is not a warning',
   const exact=tools.bearing.calc({...p,dynamic:r.required});
   assert.ok(!exact.warnings.some(w=>w.includes('ниже заданного')));
 });
+
+test('straight bevel gears share a pitch generator and preserve tooth phase',()=>{
+  for(const axes of [60,90,110]){
+    const p={...input('bevel'),axes};
+    const r=tools.bevel.calc(p),s=model('bevel',p);
+    const [a,b]=s.parts;
+    const d=r.p.angle*Math.PI/180;
+    assert.ok(Math.abs(b.axis-d-r.g.angle*Math.PI/180)<1e-10);
+    for(const gear of [a,b]){
+      const {xyz}=gear;
+      const k=1-p.width/r.outer;
+      for(let j=0;j<3;j++)assert.ok(Math.abs(xyz[xyz.length/2+j]-k*xyz[j])<1e-4);
+    }
+    for(const phase of [0,.5,2*Math.PI]){
+      s.update(phase);
+      assert.ok(Math.abs(a.rotation*p.z1+(b.rotation-Math.PI)*p.z2-Math.PI)<1e-9);
+    }
+  }
+  assert.equal(model('bevel',{...input('bevel'),rpm:0}).speed,0);
+});

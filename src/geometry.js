@@ -1,11 +1,11 @@
-// Model space is right-handed, in mm. Shaft axes are parallel to scene Z.
+// Model space is right-handed, in mm. Local shaft Z can be inclined about Y.
 // Only this adapter knows the calculation result shapes. No DOM or rendering.
 (function(root) {
   'use strict';
   const engine=typeof module==='object'?require('./engine'):root.SoftneerEngine;
   const pi=Math.PI, tau=2*pi, rad=pi/180;
   const blue=0x5ca7ed, gold=0xf5ae53, steel=0xacc5d7, dark=0x476483, mint=0x43cbb7;
-  const supported=['gear','helical','assembly','motion','hydraulic','compression','extension'];
+  const supported=['gear','helical','bevel','assembly','motion','hydraulic','compression','extension'];
   const circle=(r,n=48)=>Array.from({length:n},(_,i)=>[r*Math.cos(tau*i/n),r*Math.sin(tau*i/n)]);
 
   // Connect two closed loops by strips. Keep indexed vertices shared across faces.
@@ -61,6 +61,46 @@
     if(layers>96||layers*path.length>80000)throw Error('Велик угол закрутки по ширине венца. Для этой геометрии доступен профиль 2D.');
     return solid(path,bore,width,color,twist,layers);
   }
+  // Straight teeth along generators from a common apex. Approximate
+  // the transverse flank on the developed back cone of each wheel.
+  function bevelRim(wheel,p,R,color){
+    const delta=wheel.angle*rad,s=Math.sin(delta),c=Math.cos(delta);
+    const m=mesh(color),z=wheel.z,alpha=p.angle*rad;
+    const virtualRadius=z/(2*c),base=virtualRadius*Math.cos(alpha);
+    const inv=t=>Math.tan(t)-t;
+    const half=h=>{
+      const t=Math.acos(Math.min(1,base/(virtualRadius+h)));
+      return clampAngle(pi/(2*z)+(inv(alpha)-inv(t))/c,z);
+    };
+    function clampAngle(a,count){return Math.max(.04,Math.min(.96,a*count/pi))*pi/count;}
+    const path=[];
+    for(let i=0;i<z;i++){
+      const center=tau*i/z;
+      for(const sign of [-1,1]){
+        for(let j=0;j<=5;j++){
+          const h=-1.25+.45*(sign<0?j:5-j);
+          path.push([center+sign*half(h),h*p.module]);
+        }
+      }
+    }
+    const k=1-p.width/R,bore=k*(R*s-1.25*p.module*c)*.32;
+    const rings=[1,k].map(f=>{
+      const edge=m.ring(path.map(([a,h])=>{
+        const radius=f*(R*s+h*c);
+        return [radius*Math.cos(a),radius*Math.sin(a),f*(R*c-h*s)];
+      }));
+      const rear=f*(R*c+1.25*p.module*s);
+      const inner=m.ring(path.map(([a])=>[bore*Math.cos(a),bore*Math.sin(a),rear]));
+      const shoulder=f*(R*s-1.3*p.module*c);
+      const root=m.ring(path.map(([a])=>[shoulder*Math.cos(a),shoulder*Math.sin(a),rear]));
+      m.join(edge,root);
+      m.join(root,inner);
+      return {edge,inner};
+    });
+    m.join(rings[0].edge,rings[1].edge);
+    m.join(rings[0].inner,rings[1].inner);
+    return m.done();
+  }
   function spring(d,D,turns,height){
     if(turns>180 || height<=d)throw Error('Вне диапазона 3D-модели пружины.');
     const m=mesh(mint),R=D/2,r=d/2,steps=Math.ceil(turns*42),pitch=(height-d)/(turns*tau);
@@ -105,6 +145,24 @@
       size=Math.hypot(r.center+r.pinion.tip+r.wheel.tip,width);
       notes.push('z₁ '+p.z1+'  /  z₂ '+p.z2, 'a = '+r.center.toLocaleString('ru-RU',{maximumFractionDigits:3})+' мм',
         id==='gear'?'Ширина 8m и отверстия условны':'Отверстия и ступицы условны');
+    }else if(id==='bevel'){
+      const sigma=p.axes*rad;
+      put(bevelRim(r.p,p,r.outer,gold),0,0,0,0,1);
+      put({...bevelRim(r.g,p,r.outer,blue),axis:sigma},0,0,0,pi+pi/p.z2,-p.z1/p.z2);
+      const bounds=[[],[],[]];
+      for(const part of parts){
+        const a=part.axis||0,s=Math.sin(a),c=Math.cos(a);
+        for(let i=0;i<part.xyz.length;i+=3){
+          const radius=Math.hypot(part.xyz[i],part.xyz[i+1]),z=part.xyz[i+2];
+          bounds[0].push(z*s-radius*c,z*s+radius*c);
+          bounds[1].push(-radius,radius);
+          bounds[2].push(z*c-radius*s,z*c+radius*s);
+        }
+      }
+      center=bounds.map(v=>(Math.min(...v)+Math.max(...v))/2);
+      size=Math.max(...bounds.map(v=>Math.max(...v)-Math.min(...v)))*1.39;
+      yaw=pi-sigma/2;tilt=.56;
+      notes.push('Σ = '+p.axes+'°', 'z₁ / z₂ = '+p.z1+' / '+p.z2,'Профиль приближённый, отверстия условны');
     }else if(id==='assembly'){
       const {shafts,meshes}=r.active;
       const shaft=n=>shafts.find(s=>s.id===n);

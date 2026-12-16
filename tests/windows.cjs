@@ -189,7 +189,7 @@ async function main(){
  }
  passed('71 calculator forms',forms);
  assert.equal(tips,632);passed('Illustrated fields and manual pages',tips);
- for(const id of ['assembly','gear','helical','compression','extension','hydraulic','motion']){
+ for(const id of ['assembly','gear','helical','bevel','compression','extension','hydraulic','motion']){
    await go(id);
    if(await runJS("document.querySelector('.scene').hidden"))await click('[data-dimension]');
    const signature=async()=>require('node:crypto').createHash('sha256')
@@ -204,11 +204,11 @@ async function main(){
      assert.equal(await runJS("document.querySelector('#motion-angle').value"),'90');
    }
    await click('[data-cam=front]');await click('[data-cam=iso]');
-   if(['gear','assembly','helical','motion'].includes(id))await snap('3d-'+id);
+   if(['gear','assembly','helical','bevel','motion'].includes(id))await snap('3d-'+id);
    await click('[data-dimension]');
    await until(()=>runJS("document.querySelector('#plot').clientWidth>0"),'return to plane');
  }
- passed('7 animated models, projection and return to 2D');
+ passed('8 animated models, projection and return to 2D');
  await go('gear');
  await runJS("document.querySelector('#field-angle').focus()");
  const key=async (key,modifiers=0)=>{

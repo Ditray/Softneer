@@ -13,11 +13,13 @@
     for(const shape of scene.parts){
       const {xyz,faces,rotation=shape.angle,morph,blend=0}=shape;
       const pos=shape.screen??=new Float32Array(xyz.length);
+      const ca=Math.cos(shape.axis||0),sa=Math.sin(shape.axis||0);
       const u=Math.cos(rotation),v=Math.sin(rotation);
       for(let i=0;i<xyz.length;i+=3){
-        const x=shape.x-ox+xyz[i]*u-xyz[i+1]*v;
+        const local=xyz[i]*u-xyz[i+1]*v;
+        const x=shape.x-ox+ca*local+sa*xyz[i+2];
         const y=shape.y-oy+xyz[i]*v+xyz[i+1]*u;
-        const z=shape.z-oz+xyz[i+2]+(morph?blend*(morph[i+2]-xyz[i+2]):0);
+        const z=shape.z-oz-sa*local+ca*xyz[i+2]+(morph?blend*(morph[i+2]-xyz[i+2]):0);
         const t=z*b-x*a;
         pos[i]=w/2+scale*(b*x+a*z);
         pos[i+1]=h/2-scale*(d*y-c*t);
@@ -39,11 +41,23 @@
         const spec=Math.pow(Math.max(0,(.94+.16*dx+.3*dy)*norm),28)*70;
         const light=.42+.68*Math.max(0,(.74+.35*dx+.56*dy)*norm)+.15*(1-norm);
         const pixel=0xff000000|(Math.min(255,blue*light+spec)<<16)|(Math.min(255,green*light+spec)<<8)|Math.min(255,red*light+spec);
+        // Intersect a scanline with the long edge and the active short
+        // edge. Avoid visiting the entire bounding box of thin triangles.
+        let l=A,m=B,r=C;
+        if(pos[l+1]>pos[m+1])[l,m]=[m,l];
+        if(pos[m+1]>pos[r+1])[m,r]=[r,m];
+        if(pos[l+1]>pos[m+1])[l,m]=[m,l];
+        const yl=pos[l+1],ym=pos[m+1],yr=pos[r+1];
+        const long=(pos[r]-pos[l])/(yr-yl);
+        const first=ym===yl?0:(pos[m]-pos[l])/(ym-yl);
+        const last=yr===ym?0:(pos[r]-pos[m])/(yr-ym);
         for(let py=y0;py<=y1;py++){
-          let s=(x0-x)*du-(py-y)*cx/det,t=(x0-x)*dv+(py-y)*bx/det;
-          for(let j=py*w+x0,last=py*w+x1;j<=last;j++,s+=du,t+=dv){
-            if(s<-.00001||t<-.00001||s+t>1.00001)continue;
-            const distance=z+s*bz+t*cz;
+          const left=pos[l]+(py-yl)*long;
+          const right=py<ym?pos[l]+(py-yl)*first:pos[r]+(py-yr)*last;
+          const from=Math.max(x0,Math.ceil(Math.min(left,right)-1e-6));
+          const to=Math.min(x1,Math.floor(Math.max(left,right)+1e-6));
+          let distance=z+(from-x)*dx+(py-y)*dy;
+          for(let j=py*w+from,end=py*w+to;j<=end;j++,distance+=dx){
             if(distance>depth[j]){depth[j]=distance;color[j]=pixel;}
           }
         }
@@ -71,11 +85,11 @@
     const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');
     const play=host.querySelector('[data-play]'),seek=host.querySelector('input'),tempo=host.querySelector('select');
     const heading=panel.querySelector('.plot-head h2'),title=heading.innerHTML;
-    let scene,frame,camera,time=0,request=0,prev=0,drag,dirty=true;
+    let quality=1,scene,frame,camera,time=0,request=0,prev=0,drag,dirty=true;
     const tau=Math.PI*2;
     function draw(){
       if(!scene||host.hidden||!canvas.clientWidth)return;
-      const ratio=Math.min(window.devicePixelRatio||1,1.65,1050/canvas.clientWidth);
+      const ratio=Math.min(window.devicePixelRatio||1,1.65,1050/canvas.clientWidth)*(request?quality:1);
       const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
       if(!frame||w!==frame.w||h!==frame.h){
         canvas.width=w;canvas.height=h;
@@ -90,19 +104,29 @@
       if(scene?.kind==='slider'&&!host.hidden)onAngle(((time/tau%1)+1)%1*360);
     }
     function stop(){
+      const playing=request;
       cancelAnimationFrame(request);request=0;prev=0;play.textContent='▶ Пуск';
+      if(playing&&!dirty){draw();syncAngle();}
     }
+    let samples=0,elapsed=0,lastSync=0;
     function tick(now){
       if(host.hidden||!scene||document.hidden){stop();return;}
-      if(!prev||now-prev>=30){
-        if(prev)time+=Math.min(.1,(now-prev)/1000)*scene.speed*Number(tempo.value);
-        prev=now;draw();syncAngle();
+      if(prev)time+=Math.min(.1,(now-prev)/1000)*scene.speed*Number(tempo.value);
+      prev=now;
+      const start=performance.now();
+      draw();
+      if(now-lastSync>=100){syncAngle();lastSync=now;}
+      elapsed+=performance.now()-start;
+      if(++samples===12){
+        if(elapsed>12*16)quality=Math.max(.55,quality*.82);
+        else if(elapsed<12*7)quality=Math.min(1,quality*1.1);
+        samples=elapsed=0;
       }
       request=requestAnimationFrame(tick);
     }
     function rebuild(){
       const {id,input,result,profiles}=getState();
-      stop();scene=null;
+      stop();scene=null;quality=1;samples=elapsed=0;
       const error=host.querySelector('.scene-error'),info=host.querySelector('.scene-note');
       error.textContent=info.textContent='';
       try{
@@ -159,7 +183,7 @@
       e.preventDefault();draw();
     };
     const observer=new ResizeObserver(draw);observer.observe(canvas);
-    return {stop,refresh(){dirty=true;if(!host.hidden)rebuild();},destroy(){stop();observer.disconnect();}};
+    return {stop,refresh(){dirty=true;if(!host.hidden)rebuild();},destroy(){dirty=true;stop();observer.disconnect();}};
   }
   const api={markup,mount,render};
   if(typeof module==='object')module.exports=api;else root.SoftneerViewport=api;
