@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'1.1');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'1.2');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -224,6 +224,12 @@ async function phases(){
  await click('[data-st=reset]');await click('#st-cycle');
  assert.ok(await runJS("!!document.querySelector('.st-grid .eng-result svg')"));
  await click('#st-cycle');passed('Stepped shaft, nonlinear third support and load cycle');
+ await station('helical/contact','#contact-torque');await click('[data-eng=reset]');
+ await click('[data-eng=pair]');await click('[data-eng=shaft]');
+ assert.ok(await runJS("Math.abs(Number(document.querySelector('#contact-tilt').value))<1e-6"));
+ await edit('#contact-tilt',0.25);await click('[data-eng=opt]');
+ assert.equal(await runJS("document.querySelectorAll('.ct-map rect').length"),800);
+ await snap('contact');passed('Pair and tilt transfer, contact map and correction search');
 }
 async function main(){
  const info=await start();passed('Windows desktop launch',info);
