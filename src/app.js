@@ -280,7 +280,7 @@
       <div class="calc-toolbar">${id==='motion'?'<a class="button" href="#motion">Конструктор схем</a><button class="button" data-action="to-scheme">Перенести геометрию в схему</button>':''}${button('calculate','Рассчитать · F5','play')}${button('study', 'Серия расчётов', 'activity')}
         ${example?'':button('variants', 'Сравнить варианты', 'layers')}
         ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}
-        ${example?'':stations.pages.filter(p=>p.id===id).map(p=>'<a class="button station-link" href="#'+p.route+'">'+text(p.title)+'</a>').join('')}
+        ${example?'':stations.pages.filter(p=>p.id===id||(id==='sizing'&&p.key==='gearDesign')).map(p=>'<a class="button station-link" href="#'+p.route+'">'+text(p.title)+'</a>').join('')}
         ${!example&&['gearlife','assembly','spline','involuteSpline'].includes(id)?'<a class="button" href="#spectrum/cycle">Общий цикл</a>':''}</div>
       ${example?`<section class="panel reference-box">
         <div class="panel-head"><h2><span class="code-chip">${example.code}</span>${text(example.title)}</h2>
@@ -635,7 +635,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '1.0.0', versionMethod: 1, module: id, name: tool.name,
+      version: '1.1.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,

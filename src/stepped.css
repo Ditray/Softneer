@@ -1,0 +1,11 @@
+.st-grid {grid-template-columns:minmax(384px,2fr) minmax(0,3fr)}
+.st-grid h2 {font-size:14px;display:flex;align-items:center;justify-content:space-between;margin:0 0 5px}
+.st-grid .eng-form table {min-width:100%;width:100%;margin-bottom:12px}
+.st-grid .eng-form td,.st-grid .eng-form th {padding:2px;text-align:left;font-size:12px}
+.st-grid .eng-form input {padding:3px;min-width:38px}
+.st-grid .eng-form select {min-width:115px}
+.st-grid .eng-form button {min-width:25px;padding:3px 5px;font-size:12px}
+.st-grid .eng-form label:has([type=checkbox]) {display:flex;align-items:center}
+.st-grid .eng-form input[type=checkbox] {width:16px;min-width:0}
+.st-grid svg {width:100%;font-size:14px;background:#f6faf9}
+@media(max-width:1120px){.st-grid{grid-template-columns:1fr}}

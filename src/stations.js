@@ -2,7 +2,8 @@
 (function(root){
   'use strict';
   const pages=[
-    ['helical/design','gearDesign','Подбор зубчатой пары','Проверка пары',root.SoftneerGearDesign],
+    ['shaft/sections','stepped','Ступенчатый вал','Вал на двух опорах',root.SoftneerStepped],
+    ['helical/design','gearDesign','Оптимизация зубчатой пары','Проверка пары',root.SoftneerGearDesign],
     ['gearbox/thermal','thermal','Смазка и тепловой баланс','Расчёт редуктора',root.SoftneerThermal],
     ['bearing','bearingPicker','Подбор подшипника','Ручной расчёт L₁₀',root.SoftneerBearingPicker],
     ['involuteSpline','splinePicker','Эвольвентные шлицы · каталог','Проверка по размерам',root.SoftneerSplinePicker],

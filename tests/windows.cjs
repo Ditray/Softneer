@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'1.0');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'1.1');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -214,6 +214,16 @@ async function phases(){
  await click('#gd-apply');
  await until(()=>runJS("location.hash==='#helical'&&!!document.querySelector('#field-z1')"),'design transfer');
  passed('Rough and fine sizing to helical pair');
+ await station('shaft/sections','#st-cycle');await click('[data-st=reset]');
+ await click('[data-group=supports] [data-st=add]');
+ await edit('[data-group=supports] tbody tr:last-child [data-key=x]',235);
+ await until(()=>runJS("!!document.querySelector('.st-grid .eng-result svg')"),'nonlinear support');
+ await snap('stepped');
+ await click('[data-st=import]');
+ assert.ok(await runJS("!!document.querySelector('.st-grid .eng-result svg') && document.querySelectorAll('[data-group=segments] tbody tr').length===1"));
+ await click('[data-st=reset]');await click('#st-cycle');
+ assert.ok(await runJS("!!document.querySelector('.st-grid .eng-result svg')"));
+ await click('#st-cycle');passed('Stepped shaft, nonlinear third support and load cycle');
 }
 async function main(){
  const info=await start();passed('Windows desktop launch',info);
