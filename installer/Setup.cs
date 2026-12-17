@@ -14,11 +14,11 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Softneer")]
 [assembly: AssemblyProduct("Softneer")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 internal static class Setup {
-    const string Version = "1.2.0";
+    const string Version = "1.3.0";
     const string Manifest = "Softneer.install";
     const string RemoveFile = "Uninstall.exe";
     static string home, key, menu, desktop, testId;

@@ -16,7 +16,7 @@ const resources = new Map([
   ['/src/stepped.css', 'text/css'],
   ['/src/contact.css', 'text/css'],
   ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'models', 'machine', 'special', 'guide', 'draw', 'joint', 'assembly', 'circuit',
-    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'mechanism', 'kinematic-view', 'kinematic-editor', 'duty', 'bearing-picker', 'spline-picker', 'engineering', 'thermal', 'gear-design', 'stepped', 'contact', 'stations', 'app']
+    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'mechanism', 'kinematic-view', 'kinematic-editor', 'duty', 'bearing-picker', 'spline-picker', 'engineering', 'thermal', 'gear-design', 'stepped', 'contact', 'system', 'stations', 'app']
     .map(name => [`/src/${name}.js`, 'text/javascript'])
 ]);
 

@@ -50,7 +50,7 @@ try {
     Remove-Item -LiteralPath $main
     Invoke-SoftneerTest $setupCopy
     Assert-SoftneerTest ((Test-Path $remove) -and (Test-Path $main)) 'Install'
-    Assert-SoftneerTest ((Get-ItemProperty -LiteralPath $key).DisplayVersion -eq '1.2.0') 'Registration'
+    Assert-SoftneerTest ((Get-ItemProperty -LiteralPath $key).DisplayVersion -eq '1.3.0') 'Registration'
     $shell = New-Object -ComObject WScript.Shell
     foreach ($link in @($desktop, $menu)) {
         if (!(Test-Path -LiteralPath $link)) { throw "Shortcut missing: $link" }

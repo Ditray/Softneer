@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const pages=[
+    ['assembly/system','system','Расчёт устройства','Схема КПП',root.SoftneerSystem],
     ['helical/contact','contact','Микрогеометрия и контакт','Проверка пары',root.SoftneerContact],
     ['shaft/sections','stepped','Ступенчатый вал','Вал на двух опорах',root.SoftneerStepped],
     ['helical/design','gearDesign','Оптимизация зубчатой пары','Проверка пары',root.SoftneerGearDesign],

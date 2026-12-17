@@ -635,7 +635,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '1.2.0', versionMethod: 1, module: id, name: tool.name,
+      version: '1.3.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,

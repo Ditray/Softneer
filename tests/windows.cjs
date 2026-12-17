@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'1.2');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'1.3');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -230,6 +230,18 @@ async function phases(){
  await edit('#contact-tilt',0.25);await click('[data-eng=opt]');
  assert.equal(await runJS("document.querySelectorAll('.ct-map rect').length"),800);
  await snap('contact');passed('Pair and tilt transfer, contact map and correction search');
+ await station('assembly/system','#system-source');await click('[data-eng=reset]');
+ await edit('#system-source','shared');
+ assert.equal(await runJS("document.querySelectorAll('[data-seat]').length"),6);
+ await runJS(`(()=>{const a=document.querySelector('[data-seat="2A"]');a.value='35';a.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+ assert.ok((await save('[data-eng=csv]','Softneer-Parameters.csv')).includes('SN_S2_A_Seat;35;mm'));
+ assert.ok((await save('[data-eng=il]','Softneer-Parameters.iLogicVb')).includes('SN_S2_A_Seat", 3.5R'));
+ await snap('system');
+ await click('[data-eng=pair]');
+ await until(()=>runJS("location.hash==='#helical'&&document.querySelector('#field-helix')?.value==='0'"),'system to pair');
+ await station('assembly/system','#system-source');
+ assert.equal(await runJS(`document.querySelector('[data-seat="2A"]')?.value`),'35');
+ passed('System duty, seat selection, CSV and iLogic export, separate pair');
 }
 async function main(){
  const info=await start();passed('Windows desktop launch',info);

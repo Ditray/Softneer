@@ -297,7 +297,7 @@
     return cases;
   }
 
-  function cycleResponse(input, pairs, scenarios, installed) {
+  function cycleResponse(input, pairs, scenarios, installed, onMode) {
     const cases = parseCycle(input, scenarios.map(s => s.mode));
     if (!cases.length) return null;
     const supports = new Map();
@@ -311,6 +311,7 @@
         try { solved = solveMode({ ...input, ...load }, pairs, load.mode, installed, new Map()); }
         catch (error) { throw new RangeError('Интервал ' + (index + 1) + '. ' + error.message); }
       }
+      onMode?.(load, solved);
       const fraction = load.percent / 100;
       power += fraction * load.power;
       useful += fraction * solved.useful;
@@ -330,7 +331,7 @@
     return { intervals, ratings, power, useful, loss, efficiency: 100 * useful / power, minLife: ratings[0].life };
   }
 
-  function calculate(input) {
+  function calculate(input, onMode) {
     const pairs = validate(input);
     const modes = [...new Set(pairs.map(p => p.mode).filter(Boolean))].sort((a, b) => a - b);
     if (!modes.length) modes.push(1);
@@ -341,7 +342,8 @@
       catch (error) { throw new RangeError('Режим ' + mode + '. ' + error.message); }
     });
     const packaging = checkPackaging(installed, hardware);
-    const cycle = cycleResponse(input, pairs, scenarios, installed);
+    const cycle = cycleResponse(input, pairs, scenarios, installed, onMode);
+    if (!cycle && onMode) onMode({mode:input.mode, percent:100, power:input.power, rpm:input.rpm}, scenarios.find(s=>s.mode===input.mode));
     const active = scenarios.find(s => s.mode === input.mode);
     const { meshes, shafts, useful, efficiency, critical, warnings } = active;
     const comparisons = scenarios.flatMap(s => s.shafts.filter(t => t.output).map(out =>
@@ -460,7 +462,12 @@
 
   add('assembly', 'Сборка привода', 'Системы передач',
     'Соберите КПП, редуктор или привод с несколькими выходами. Выберите режим и проследите нагрузку от зацепления до опор.',
-    fields, method, note, 'Кинематическая схема', calculate, {
+    fields, method, note, 'Кинематическая схема', input=>calculate(input), {
+      operatingPoints(input){
+        const points=[];
+        const model=calculate(input,(load,state)=>points.push({...load,state}));
+        return {model,points};
+      },
       rows: schema('gearbox'), icon: 'branch', wide: true, sources, studio, proposePair,
       templates: Object.fromEntries(Object.keys(layouts).map(key => [key, schema(key).defaults]))
     });
