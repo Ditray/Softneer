@@ -645,3 +645,79 @@ h1 {font-weight:650;font-size:26px;letter-spacing:-.03em}
 }
 .kn-axes {display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:106px;overflow:auto}
 .kn-axes [aria-pressed=true] {background:#e4effe;color:#0654a1;border-color:#accbf2}
+
+/* Desktop system and project tools */
+:root {
+  --ink:#19282e;--muted:#52636d;--subtle:#5c6e78;--line:#d3dadd;
+  --background:#f0f2f3;--blue:#006e68;--accent:#65dac4;--shadow:none;
+}
+.sidebar {background:#1b282e}
+.brand {border-bottom:1px solid #35454b;margin-bottom:10px}
+.brand-symbol {border-radius:4px;box-shadow:none;background:#d1ede5}
+.brand small {letter-spacing:.13em}
+.tree-tabs {margin:0 12px 8px;padding:0;border:0;border-bottom:1px solid #415056;background:none;border-radius:0}
+.tree-tabs button {padding:9px 5px;color:#b1c3c6;border-radius:0;border-bottom:2px solid transparent}
+.tree-tabs button[aria-pressed=true] {border-color:var(--accent);background:none;box-shadow:none}
+.nav-link,details.nav-group summary {font-size:12.5px;color:#d9e0e3;border-radius:3px}
+.nav-link:hover,details.nav-group summary:hover {background:#304047}
+.nav-link[aria-current=page] {background:#264647;border-color:transparent;color:#e3fff8}
+.nav-title {color:#9eafb4;font-size:10px;letter-spacing:.075em}
+details.nav-group[open] {background:#162328;border-radius:3px}
+details.nav-group .nav-link {margin-left:7px}
+.button,.tab-button,.search-button,.icon-button,.field-shell,.panel,.calc-page .panel,.tabs,.tool-group>div {border-radius:4px}
+.button.primary,.calc-toolbar button:first-child {background:#006c67;border-color:#006c67}
+.button.primary:hover,.calc-toolbar button:first-child:hover {background:#005853;border-color:#005853}
+.calc-toolbar {padding-bottom:8px;border-bottom:1px solid #d6dcdf}
+.calc-toolbar .button:not(:first-child) {background:transparent;border-color:transparent;color:#31444f}
+.calc-toolbar .button:not(:first-child):hover {background:white;border-color:#cdd7dc}
+.calc-toolbar .station-link {margin-left:auto}
+.calc-page .panel-head {background:#f8f9f9}
+.calc-page .panel-head .icon,.tool-group a [data-icon] {color:var(--blue)}
+.quick-desk {display:grid;grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);gap:12px}
+.quick-desk a {text-decoration:none;font-size:13px;font-weight:550}
+.quick-assembly {display:flex;align-items:center;color:#fff;position:relative;background:#17323a;min-height:145px;border-radius:5px;overflow:hidden}
+.quick-assembly>div {display:grid;gap:6px;padding:18px 4px 18px 20px;z-index:1}
+.quick-assembly strong {font-size:20px;letter-spacing:-.03em}
+.quick-assembly small {font-size:12px;color:#bad0d4}
+.quick-assembly span {display:flex;align-items:center;gap:4px;color:#9be6d6;margin-top:8px}
+.quick-assembly svg[viewBox="0 0 300 142"] {width:57%;margin-left:auto}
+.quick-assembly:hover {background:#21444d}
+.quick-parts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.quick-parts a {display:flex;align-items:center;gap:10px;padding:10px 14px;background:white;color:var(--ink)}
+.quick-parts a span {color:var(--blue)}
+.quick-parts a:hover,.tool-group a:hover {background:#e2f1ed}
+.tool-browser .tabs {background:#dfe5e6}
+.tool-group a {padding:8px 12px;font-weight:450}
+.tool-group h2 {color:#3d5059;font-weight:600}
+.tab-button[aria-pressed=true] {color:#005d59}
+.station-head,.dc-head {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.station-head {margin:4px 0 14px}
+.station-head h1 {margin:0 auto 0 0;font-size:22px}
+.station .button {text-decoration:none;font-size:12px;padding:6px 10px}
+.station {font-size:13px;min-width:0}
+.station a {text-underline-offset:3px}
+.station section {min-width:0}
+.dc {padding:16px}
+.dc-head h2 {margin:0 auto 0 0;font-size:15px}
+.dc .table-wrap {margin:14px 0}
+.dc input {font:inherit;text-align:right;min-width:66px;width:100%;border:1px solid transparent;background:transparent;color:var(--ink);padding:6px}
+.dc input:hover,.dc input:focus {border-color:#68aaa6;background:#fff}
+.dc td {padding:3px 6px}
+.dc p,.dc details {color:var(--muted);max-width:90ch;line-height:1.55}
+.dc .dc-error {color:#9c381b}
+#dc-chart {margin:15px 0;padding:12px;background:#f3f7f6;font-size:12px}
+#dc-chart svg {display:block;width:100%;height:140px}
+#dc-chart div {display:flex;justify-content:space-between}
+#dc-links {margin-top:10px}
+#assembly-phase {flex:1;min-width:80px;accent-color:var(--blue)}
+@media(max-width:1100px){
+  .quick-desk {grid-template-columns:1fr}
+  .quick-assembly {min-height:96px}
+  .quick-assembly svg[viewBox="0 0 300 142"] {height:98px;width:48%}
+  .quick-parts {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:680px){
+  .quick-parts {grid-template-columns:1fr 1fr}
+  .quick-parts a {font-size:12px;padding:8px;gap:5px}
+  .quick-assembly strong {font-size:17px}
+}

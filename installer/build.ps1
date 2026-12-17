@@ -30,7 +30,7 @@ try {
             $reader = [IO.StreamReader]::new($archive.GetEntry('Softneer/resources/app/package.json').Open())
             try {
                 $app = $reader.ReadToEnd() | ConvertFrom-Json
-                if ($app.name -ne 'softneer' -or $app.version -ne '0.7.1') {throw 'Expected Softneer 0.7.1.'}
+                if ($app.name -ne 'softneer' -or $app.version -ne '0.8.0') {throw 'Expected Softneer 0.8.0.'}
             } finally { $reader.Dispose() }
         } finally { $archive.Dispose() }
         $options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/win32manifest:setup.manifest',

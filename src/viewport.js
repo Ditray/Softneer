@@ -76,6 +76,7 @@
       <span class="scene-note"></span><span class="scene-error" role="status"></span>
       <div class="views"><button data-cam="iso">Изо</button><button data-cam="front">Спереди</button><button data-cam="side">Сбоку</button><button data-cam="in" aria-label="Приблизить">＋</button><button data-cam="out" aria-label="Отдалить">−</button></div></div>
       <div class="playbar"><button class="button primary" data-play>▶ Пуск</button>
+      <button class="button" type="button" data-cycle hidden aria-label="В начало цикла"></button>
       <input type="range" min="0" max="360" value="0" step="0.1" aria-label="Фаза движения">
       <select class="button" aria-label="Темп анимации"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       <span>Условный темп</span></div></div>`;
@@ -84,6 +85,7 @@
     const host=panel.querySelector('.scene'),toggle=panel.querySelector('[data-dimension]'),plane=panel.querySelector('.plane');
     const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');
     const play=host.querySelector('[data-play]'),seek=host.querySelector('input'),tempo=host.querySelector('select');
+    const cycle=host.querySelector('[data-cycle]');
     const heading=panel.querySelector('.plot-head h2'),title=heading.innerHTML;
     let quality=1,scene,frame,camera,time=0,request=0,prev=0,drag,dirty=true;
     const tau=Math.PI*2;
@@ -96,9 +98,11 @@
         const image=ctx.createImageData(w,h);
         frame={image,w,h,color:new Uint32Array(image.data.buffer),depth:new Float32Array(w*h)};
       }
-      scene.update(time);render(frame,scene,camera);
+      const {clock}=scene;
+      scene.update(clock?clock.angle*(scene.speed<0?-1:1):time);render(frame,scene,camera);
       ctx.putImageData(frame.image,0,0);
-      seek.value=((time/tau%1)+1)%1*360;
+      seek.value=clock?clock.degrees:((time/tau%1)+1)%1*360;
+      if(clock&&cycle.textContent!==clock.label)cycle.textContent=clock.label;
     }
     function syncAngle(){
       if(scene?.kind==='slider'&&!host.hidden)onAngle(((time/tau%1)+1)%1*360);
@@ -110,8 +114,12 @@
     }
     let samples=0,elapsed=0,lastSync=0;
     function tick(now){
-      if(host.hidden||!scene||document.hidden){stop();return;}
-      if(prev)time+=Math.min(.1,(now-prev)/1000)*scene.speed*Number(tempo.value);
+      if(host.hidden||!scene){stop();return;}
+      if(document.hidden){prev=0;request=requestAnimationFrame(tick);return;}
+      if(prev){
+        const step=Math.min(.1,(now-prev)/1000)*scene.speed*Number(tempo.value);
+        if(scene.clock)scene.clock.advance(Math.abs(step));else time+=step;
+      }
       prev=now;
       const start=performance.now();
       draw();
@@ -136,6 +144,9 @@
         info.textContent=scene.notes.join('  ·  ');
         draw();
       }catch(e){ctx.clearRect(0,0,canvas.width,canvas.height);scene=null;error.textContent=e.message;}
+      cycle.hidden=!scene?.clock;
+      cycle.title=scene?.clock?.title||'';
+      seek.setAttribute('aria-label',scene?.clock?'Фаза текущего оборота ведущего вала, °':'Фаза движения');
       for(const ctrl of host.querySelectorAll('button,input,select'))ctrl.disabled=!scene;
       if(scene&&scene.speed===0){play.disabled=true;play.textContent='Покой';}
       dirty=false;
@@ -150,7 +161,13 @@
     }
     toggle.onclick=()=>view(host.hidden);
     play.onclick=()=>{if(request)stop();else{play.textContent='Ⅱ Пауза';request=requestAnimationFrame(tick);}};
-    seek.oninput=()=>{stop();time=Number(seek.value)/360*tau;draw();syncAngle();};
+    cycle.onclick=()=>{stop();scene.clock.reset();draw();};
+    seek.oninput=()=>{
+      const degrees=Number(seek.value);
+      stop();
+      if(scene.clock)scene.clock.seek(degrees);else time=degrees/360*tau;
+      draw();syncAngle();
+    };
     function zoom(k){camera.zoom=clamp(camera.zoom*k,.34,5);draw();}
     for(const btn of host.querySelectorAll('[data-cam]'))btn.onclick=()=>{
       const v=btn.dataset.cam;

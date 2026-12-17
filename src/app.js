@@ -19,6 +19,8 @@
   const storageFallback = new Map();
   const guide=window.SoftneerGuide;
   const project=window.SoftneerProject;
+  const stations=window.SoftneerStations;
+  let station;
   const {defaultInput,validRowCount,parseField}=project;
   const extras = {
     guide: {nav:'Все расчёты',name:'Инженерные расчёты',group:'Рабочее пространство',icon:'layers'},
@@ -267,6 +269,7 @@
     if (id === 'gear' || id === 'helical') actions.push(['mesh-transfer', 'Волнистость зубьев', 'activity']);
     if (id === 'gear' || id === 'helical') actions.push(['fit-transfer','Межосевое и зазор','ruler']);
     if (id === 'tooth' || id === 'spectrum') actions.push(['life-transfer', 'Передать в ресурс зубьев', 'activity']);
+    if(id==='shaft'&&!example)actions.push(['support-a','Подбор опоры A','bearing'],['support-b','Подбор опоры B','bearing']);
     if (example) {
       // Keep example experiments separate until the user applies them.
       for (let i=actions.length-1;i>=0;i--) if (actions[i][0].endsWith('-transfer')) actions.splice(i,1);
@@ -276,7 +279,9 @@
       <div class="calc-title"><h1>${text(tool.name)}</h1>${button('manual','Справка · F1','book')}</div>
       <div class="calc-toolbar">${id==='motion'?'<a class="button" href="#motion">Конструктор схем</a><button class="button" data-action="to-scheme">Перенести геометрию в схему</button>':''}${button('calculate','Рассчитать · F5','play')}${button('study', 'Серия расчётов', 'activity')}
         ${example?'':button('variants', 'Сравнить варианты', 'layers')}
-        ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}</div>
+        ${button('html', 'Отчёт для печати', 'download')}${button('report', 'JSON', 'download')}
+        ${example?'':stations.pages.filter(p=>p.id===id).map(p=>'<a class="button station-link" href="#'+p.route+'">'+text(p.title)+'</a>').join('')}
+        ${!example&&['gearlife','assembly','spline','involuteSpline'].includes(id)?'<a class="button" href="#spectrum/cycle">Общий цикл</a>':''}</div>
       ${example?`<section class="panel reference-box">
         <div class="panel-head"><h2><span class="code-chip">${example.code}</span>${text(example.title)}</h2>
           <div class="guide-links"><a href="#guide">Все примеры</a><a href="#${id}">К своим данным</a>
@@ -386,6 +391,14 @@
     if(state.id==='network')syncTemplate();
     if(!state.example)write(state.id,state.raw);
     evaluate();
+  }
+
+  function stationTransfer(id,patch){
+    const raw={...defaultInput(tools[id]),...read(id),...patch};
+    tools[id].calc(parseDraft(tools[id],raw,id));
+    write(id,raw);
+    location.hash=stations.standalone(id);
+    announce('Данные скопированы. Проверьте остальные исходные параметры.');
   }
 
   function transferTo(id,patch){
@@ -587,7 +600,7 @@
     const variants=Object.fromEntries(Object.keys(tools).map(id=>[id,read('variants.'+id)]).filter(([,v])=>v?.length));
     const kinematics=mechanism?.snapshot()??read('kinematics')??undefined;
     const motionView=mechanism?'editor':'crank';
-    const json=JSON.stringify({format:'softneer-project',version:1,current,calculations:data,variants,kinematics,motionView},null,2);
+    const json=JSON.stringify({format:'softneer-project',version:1,current,calculations:data,variants,kinematics,motionView,extensions:stations.encode(read),section:state.section||null},null,2);
     if(new Blob([json]).size>24*1024*1024) return announce('Проект больше 24 МБ. Удалите лишние варианты с временными рядами.');
     download(json, 'project.softneer.json', 'application/json');
   }
@@ -597,15 +610,18 @@
       if (file.size > 24 * 1024 * 1024) throw new Error('Файл проекта превышает 24 МБ.');
       const data = JSON.parse(await file.text());
       const drafts=project.decode(data,tools);
+      const additional=data.extensions===undefined?[]:stations.decode(data.extensions);
       const scheme=data.kinematics===undefined?null:SoftneerMechanism.normalize(data.kinematics);
       freezeModel();
+      for(const [key,value] of additional)write(key,value);
       if(scheme)write('kinematics',scheme);
       drafts.forEach(([id,draft,saved])=>{
         write(id,draft);
         if(data.variants)write('variants.'+id,saved);
       });
       const current = Object.hasOwn(tools, data.current) ? data.current : drafts[0][0];
-      const path=current==='motion'&&(!scheme||data.motionView==='crank')?'motion/crank':current;
+      const section=stations.pages.find(p=>p.route===data.section&&p.id===current);
+      const path=section?.route??(current==='motion'&&(!scheme||data.motionView==='crank')?'motion/crank':stations.standalone(current));
       if (location.hash === '#' + path) route();
       else location.hash = path;
       announce(`Загружены исходные данные разделов: ${drafts.length}.`);
@@ -619,7 +635,7 @@
     const { input, metrics, result, tool, id } = state;
     const clean = Object.fromEntries(Object.entries(result).filter(([key]) => !['warnings'].includes(key)));
     const report = {
-      version: '0.7.1', versionMethod: 1, module: id, name: tool.name,
+      version: '0.8.0', versionMethod: 1, module: id, name: tool.name,
       createdAt: new Date().toISOString(),
       comparison: state.example?.checks.map(([name,reference,get])=>({name,reference,current:get(result),difference:get(result)-reference})),
       input,
@@ -853,8 +869,9 @@
     const references=guide.list.flatMap(row=>row.ids.map(id=>({
       title:tools[id].name,group:row.code,route:id,haystack:row.code
     })));
-    const entries = [{title:'Конструктор кинематических схем',route:'motion',group:'ТММ',haystack:tools.motion.workspace+' '+tools.motion.nav},...(query.trim()?references:[]), ...Object.entries(pages).map(([id, page]) => ({
-      title: page.name, group: page.group, route: id==='motion'?'motion/crank':id, haystack: `${page.name} ${page.nav} ${page.subtitle || ''}`
+    const shortcuts=stations.pages.map(p=>({title:p.title,route:p.route,group:pages[p.id].group,haystack:p.title+' '+pages[p.id].nav}));
+    const entries = [...shortcuts,{title:'Конструктор кинематических схем',route:'motion',group:'ТММ',haystack:tools.motion.workspace+' '+tools.motion.nav},...(query.trim()?references:[]), ...Object.entries(pages).map(([id, page]) => ({
+      title: page.name, group: page.group, route: id==='motion'?'motion/crank':stations.standalone(id), haystack: `${page.name} ${page.nav} ${page.subtitle || ''}`
     })), ...attachments, ...catalog].filter(item => matches(item.haystack, query)).slice(0, 14);
     document.getElementById('search-results').innerHTML = entries.length ? entries.map(item =>
       `<a class="search-hit" href="#${item.route}"><span>${text(item.title)}</span><small>${text(item.group)}</small></a>`).join('')
@@ -877,6 +894,7 @@
     stopMotion();
     viewport?.destroy();viewport=null;manual.close();
     studio?.destroy(); studio=null;
+    station?.destroy?.();station=null;
     mechanism?.destroy();mechanism=null;
     lab.close();
     if (resizeObserver) resizeObserver.disconnect();
@@ -891,7 +909,14 @@
     breadcrumb.innerHTML = `<span>${page.group}</span><span>${svg('chevron')}</span><strong>${page.nav}</strong>`;
     document.title = `${page.name} | Softneer`;
     window.scrollTo(0, 0);
-    if (id === 'handbook') renderHandbook(target);
+    const workspace=stations.pages.find(p=>p.route===location.hash.slice(1));
+    if(workspace){
+      state={id,section:workspace.route};
+      const recent=read('recent');
+      write('recent',[id,...(Array.isArray(recent)?recent:[]).filter(key=>key!==id)].slice(0,5));
+      station=stations.mount(main,workspace,{read,write,download,announce,transfer:stationTransfer,tools,project});
+    }
+    else if (id === 'handbook') renderHandbook(target);
     else if (id === 'catalog') renderCatalog(target);
     else if (id === 'guide') renderGuide();
     else if(id==='motion'&&!target){
@@ -1010,6 +1035,18 @@
         evaluate();
         const rowIndex = action === 'add-row' ? state.raw.rows.length - 1 : Math.min(Number(index), state.raw.rows.length - 1);
         main.querySelector(`[data-row="${rowIndex}"]`)?.focus();
+        break;
+      }
+      case 'support-a':
+      case 'support-b': {
+        if(!state.result||state.id!=='shaft')break;
+        const fr=(action==='support-a'?state.result.fa:state.result.fb)/1000;
+        try{
+          const {diameter,rpm}=state.input;
+          write('bearingPicker',SoftneerBearingPicker.fromShaft(read('bearingPicker'),{diameter,rpm,fr}));
+          location.hash='bearing';
+          announce('Переданы диаметр вала, обороты и радиальная реакция. Осевая сила принята равной нулю.');
+        }catch(e){announce(e.message);}
         break;
       }
       case 'to-scheme': {

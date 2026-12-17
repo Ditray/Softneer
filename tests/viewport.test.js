@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const project=require('../src/project');
-const {supported,build}=require('../src/geometry');
+const {supported,build,rotationClock}=require('../src/geometry');
 const {render}=require('../src/viewport');
 function load(){
   const env=vm.createContext({structuredClone,TextDecoder,TextEncoder});
@@ -111,4 +111,41 @@ test('straight bevel gears share a pitch generator and preserve tooth phase',()=
     }
   }
   assert.equal(model('bevel',{...input('bevel'),rpm:0}).speed,0);
+});
+
+test('gear playback preserves driven wheel orientation when seeking after a full input turn',()=>{
+  const tau=Math.PI*2;
+  for(const id of ['gear','helical','bevel']){
+    const m=model(id,{...input(id),z1:24,z2:56});
+    assert.equal(m.clock.turns,7n);
+    m.clock.advance(tau+.12);
+    m.clock.seek(90);
+    assert.ok(Math.abs(m.clock.angle-1.25*tau)<1e-10);
+    m.update(m.clock.angle);
+    const driven=m.parts.find(s=>s.ratio<0);
+    assert.ok(Math.abs(driven.rotation-driven.angle+1.25*tau*3/7)<1e-10);
+    m.clock.reset();
+    assert.equal(m.clock.angle,0);
+  }
+});
+
+test('compound and branched gear cycles close only when every shaft returns',()=>{
+  const tau=Math.PI*2;
+  const branch=rotationClock([{from:1,to:2,z1:20,z2:40},{from:2,to:3,z1:20,z2:50},{from:2,to:4,z1:24,z2:36}]);
+  // Shaft speeds are -1/2, 1/5 and 1/3 relative to the input.
+  assert.equal(branch.turns,30n);
+  for(const [mode,count] of [[1,6],[2,10],[3,2]]){
+    const s=model('assembly',{...input('assembly'),mode,rpm:-720});
+    assert.equal(s.clock.turns,BigInt(count));
+    s.clock.advance(tau*count-.003);
+    s.update(-s.clock.angle);
+    const end=s.parts.map(a=>a.rotation);
+    s.clock.advance(.007);
+    s.update(-s.clock.angle);
+    assert.ok(Math.abs(s.clock.angle-.004)<1e-11);
+    s.parts.forEach((part,i)=>{
+      const error=part.rotation-end[i]+.007*part.ratio;
+      assert.ok(Math.abs(error/tau-Math.round(error/tau))<1e-9);
+    });
+  }
 });

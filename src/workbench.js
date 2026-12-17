@@ -2,12 +2,12 @@
   'use strict';
   function tree(id,read,tools,esc){
     document.body.classList.toggle('calculating',!!tools[id]);
-    document.getElementById('work-status').hidden=!tools[id]||(id==='motion'&&location.hash==='#motion');
+    document.getElementById('work-status').hidden=!tools[id]||root.SoftneerStations.pages.some(p=>p.route===location.hash.slice(1))||(id==='motion'&&location.hash==='#motion');
     const box=document.getElementById('project-tree');
-    const keys=Object.keys(tools).filter(k=>read(k)||(k==='motion'&&read('kinematics'))||k===id||read('variants.'+k)?.length);
+    const keys=Object.keys(tools).filter(k=>read(k)||root.SoftneerStations.pages.some(p=>p.id===k&&read(p.key))||(k==='motion'&&read('kinematics'))||k===id||read('variants.'+k)?.length);
     box.innerHTML='<p class="nav-title">Расчёты и варианты</p>'+keys.map(k=>{
       const list=read('variants.'+k);
-      return '<a class="nav-link" href="#'+k+'" '+(id===k?'aria-current="page"':'')+'>'+esc(k==='motion'?'Моделирование движения':tools[k].name)+'</a>'+
+      return '<a class="nav-link" href="#'+k+'" '+(id===k?'aria-current="page"':'')+'>'+esc(['motion','bearing','involuteSpline'].includes(k)?tools[k].nav:tools[k].name)+'</a>'+
         (Array.isArray(list)?list.map((v,i)=>'<button data-variant-id="'+k+'" data-number="'+i+'">'+esc(v.name)+'</button>').join(''):'');
     }).join('')+(keys.length?'':'<p>Здесь появятся изменённые расчёты и сохранённые варианты.</p>');
     if(!tools[id])document.querySelector('[data-tree=navigation]').click();
@@ -85,7 +85,7 @@
       const btn=e.target.closest('[data-variant-id]');if(!btn)return;
       const id=btn.dataset.variantId;
       pending={id,index:Number(btn.dataset.number)};
-      const path=id==='motion'?'motion/crank':id;
+      const path=id==='motion'?'motion/crank':root.SoftneerStations.standalone(id);
       if(location.hash!=='#'+path)location.hash=path;else openVariant();
     };
     window.addEventListener('hashchange',()=>queueMicrotask(openVariant));

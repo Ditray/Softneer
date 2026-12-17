@@ -1,0 +1,39 @@
+.bp {display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start;font-size:13px;font-variant-numeric:tabular-nums}
+.bp .panel {padding:15px;min-width:0}
+.bp h2 {font-size:15px;margin:0}
+.bp-controls,.bp-results {display:grid;gap:12px;min-width:0}
+.bp-controls small,.bp-results p,#bp-count {font-size:12px;color:var(--muted);line-height:1.55}
+.bp-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.bp-fields.bp-two {grid-template-columns:1.2fr 1fr}
+.bp label {display:grid;gap:6px;min-width:0;font-size:12px;color:var(--muted)}
+.bp label span {display:flex;align-items:center;padding:0 6px;border:1px solid #bfd0dd;border-radius:5px;background:white}
+.bp label span:focus-within {border-color:var(--blue);box-shadow:0 0 0 2px #1872cb22}
+.bp input {padding:7px 0;min-width:0;width:100%;border:0;font-size:13px;color:var(--ink);outline:0}
+.bp label small {font-size:10px;white-space:nowrap}
+.bp select {font-size:12px;border:1px solid #bfd0dd;padding:7px;color:var(--ink);border-radius:5px;max-width:100%;min-width:0;background:#fff}
+.bp-head,.bp-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bp-row .button {flex:1}
+.bp-row [aria-pressed=true] {background:#e5f1fc;border-color:#94badf;color:var(--blue)}
+.bp-scroll {overflow:auto;max-height:300px}
+.bp table {width:100%;border-collapse:collapse;font-size:12px}
+.bp td,.bp th {padding:8px 7px;text-align:right;border-bottom:1px solid #e3ebf2;white-space:nowrap}
+.bp td:last-child,.bp th:last-child {white-space:normal}
+.bp th {font-size:11px;font-weight:600;background:#eff4f8;color:#4a6279;position:sticky;top:0}
+.bp-picked {background:#edf6ff}
+.bp [data-bp-choice] {border:0;background:none;color:var(--blue);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.bp-good {color:#066953}
+.bp-out {color:#945316}
+#bp-count,.bp-meta {padding:10px 0}
+.bp-meta {font-weight:550}
+.bp details summary {cursor:pointer;font-weight:600}
+.bp p:last-child {margin-bottom:0}
+@media (max-width:1200px){
+  .bp {grid-template-columns:260px minmax(0,1fr)}
+  .bp .panel {padding:11px}
+  .bp .bp-fields label {font-size:11px}
+}
+@media (max-width:1020px){
+  .bp {grid-template-columns:minmax(0,1fr)}
+  .bp-controls {grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:end}
+  .bp-controls h2 {grid-column:1/-1}
+}

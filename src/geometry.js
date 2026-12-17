@@ -8,6 +8,39 @@
   const supported=['gear','helical','bevel','assembly','motion','hydraulic','compression','extension'];
   const circle=(r,n=48)=>Array.from({length:n},(_,i)=>[r*Math.cos(tau*i/n),r*Math.sin(tau*i/n)]);
 
+  // The input shaft returns first. The complete train returns when each
+  // cumulative speed ratio has advanced by an integer number of turns.
+  // BigInt keeps the LCM exact for long branches with coprime tooth counts.
+  function rotationClock(meshes){
+    function gcd(a,b){while(b)[a,b]=[b,a%b];return a;}
+    const speeds=new Map([[1,[1n,1n]]]);
+    let turns=1n;
+    for(const {from=1,to=2,z1,z2} of meshes){
+      const [a,b]=speeds.get(from);
+      const num=a*BigInt(z1),den=b*BigInt(z2),common=gcd(num,den);
+      speeds.set(to,[num/common,den/common]);
+      turns=turns/gcd(turns,den/common)*(den/common);
+    }
+    const period=Number(turns);
+    let turn=0,phase=0;
+    return {
+      get angle(){return turn*tau+phase;},
+      get degrees(){return phase/rad;},
+      get label(){return '↻ '+(turn+1)+'/'+(turns>99999n?'…':turns);},
+      title:'В начало цикла · оборотов ведущего вала до повтора — '+turns,
+      get turns(){return turns;},
+      seek(degrees){phase=degrees*rad;},
+      reset(){turn=phase=0;},
+      advance(delta){
+        phase+=delta;
+        if(phase>=tau){
+          turn=(turn+Math.floor(phase/tau))%period;
+          phase%=tau;
+        }
+      }
+    };
+  }
+
   // Connect two closed loops by strips. Keep indexed vertices shared across faces.
   function mesh(color) {
     const xyz=[],faces=[];
@@ -231,9 +264,10 @@
     }
     const start=kind==='slider'?(p.theta??45)*rad:0;
     update(start);
-    return {parts,center,size,yaw,tilt,notes,update,start,kind,
+    const clock=kind==='rotation'?rotationClock(id==='assembly'?r.active.meshes:[p]):null;
+    return {parts,center,size,yaw,tilt,notes,update,start,kind,clock,
       speed:kind==='rotation'?Math.sign(rpm)*.72/rate:kind==='piston'?Math.min(3,pi*r.speed/p.bore):kind==='slider'&&!p.rpm?0:1.55};
   }
-  const api={build,supported};
+  const api={build,supported,rotationClock};
   if(typeof module==='object')module.exports=api;else root.SoftneerGeometry=api;
 })(globalThis);

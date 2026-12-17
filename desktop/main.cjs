@@ -9,8 +9,10 @@ const root = path.resolve(__dirname, '..');
 const origin = 'softneer://app';
 const resources = new Map([
   ['/index.html', 'text/html'], ['/styles.css', 'text/css'],
+  ['/src/bearings.css', 'text/css'],
+  ['/src/splines.css', 'text/css'],
   ...['engine', 'hydro', 'drivetrain', 'mechanics', 'spectrum', 'cad', 'content', 'advanced', 'transmission-tools', 'models', 'machine', 'special', 'guide', 'draw', 'joint', 'assembly', 'circuit',
-    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'mechanism', 'kinematic-view', 'kinematic-editor', 'app']
+    'registry', 'study', 'project', 'lab', 'start', 'worker', 'geometry', 'viewport', 'glossary', 'reference', 'workbench', 'mechanism', 'kinematic-view', 'kinematic-editor', 'duty', 'bearing-picker', 'spline-picker', 'stations', 'app']
     .map(name => [`/src/${name}.js`, 'text/javascript'])
 ]);
 

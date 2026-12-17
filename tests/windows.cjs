@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'0.7');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'0.8');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -66,11 +66,12 @@ async function close(){
  if(proc)await until(()=>proc.exitCode!==null||proc.signalCode,'app exit',12000);
 }
 async function go(id){
+ if(['bearing','involuteSpline'].includes(id))id+='/manual';
  if(id==='motion')id='motion/crank';
  if(id==='kinematics')id='motion';
  await runJS('location.hash='+JSON.stringify(id));
  const selector=id.split('/')[0];
- await until(()=>runJS("document.querySelector('.nav-link[aria-current]')?.hash==='#"+selector+"'&&location.hash==='#"+id+"'&&"+(id==='motion'?"!!document.querySelector('#kn-svg')":id==='motion/crank'?"!!document.querySelector('#motion-angle')":id.includes('/')?"!!document.querySelector('#check-results td')":"!document.querySelector('#check-results')")),'navigate '+id);
+ await until(()=>runJS("document.querySelector('.nav-link[aria-current]')?.hash==='#"+selector+"'&&location.hash==='#"+id+"'&&"+(id==='motion'?"!!document.querySelector('#kn-svg')":id==='motion/crank'?"!!document.querySelector('#motion-angle')":id.endsWith('/manual')?"!!document.querySelector('#parameters')":id.includes('/')?"!!document.querySelector('#check-results td')":"!document.querySelector('#check-results')")),'navigate '+id);
  await pause(55);
 }
 async function snap(name){
@@ -159,8 +160,47 @@ async function kinematics(){
  await send('Emulation.clearDeviceMetricsOverride');
  passed('Planar motion, playback, CSV, independent drives, manual construction, undo, project and crank transfer');
 }
+async function station(route,selector){
+ await runJS('location.hash='+JSON.stringify(route));
+ await until(()=>runJS('location.hash==='+JSON.stringify('#'+route)+'&&!!document.querySelector('+JSON.stringify(selector)+')'),route);
+ await pause(80);
+}
+async function phase08(){
+ await go('guide');await snap('home');
+ await station('spectrum/cycle','#dc-save');
+ if(!await runJS("document.querySelector('#dc-save').disabled"))await click('#dc-save');
+ await click('[data-duty=assembly]');
+ await until(()=>runJS("!!document.querySelector('#field-cycle')?.value.includes('80 /')"),'cycle transfer');
+ await click('[data-action=reset]');
+ await station('bearing','#bp-model');
+ await click('#bp-reset');await click('#bp-cycle');
+ assert.equal(await runJS("document.querySelectorAll('#bp-card tbody tr').length"),2);
+ await click('[data-bp-choice="6307"]');await snap('bearings');
+ await click('#bp-apply');
+ await until(()=>runJS("location.hash==='#bearing/manual'&&!!document.querySelector('#field-dynamic')"),'catalog transfer');
+ assert.equal(+await runJS("document.querySelector('#field-rpm').value"),1350);
+ await go('shaft');await click('[data-action=support-a]');
+ await until(()=>runJS("document.querySelector('#bp-diameter')?.value==='40'"),'support A');
+ await station('involuteSpline','#sp-results');
+ await click('#station [data-reset]');await snap('splines');
+ await click('#sp-apply');
+ await until(()=>runJS("document.querySelector('#field-z')?.value==='18'"),'spline transfer');
+ await go('gear');await edit('.playbar input',359);await click('[data-play]');
+ await until(()=>runJS("document.querySelector('[data-cycle]').textContent.includes('2/')"),'second turn');
+ await click('[data-cycle]');assert.equal(await runJS("document.querySelector('.playbar input').value"),'0');
+ const report=JSON.parse(await save('#project-save','project.softneer.json'));
+ assert.equal(report.extensions.duty.length,2);
+ await openFile('#project-input',path.join(dl,'project.softneer.json'));
+ await until(()=>runJS("location.hash==='#gear'&&!!document.querySelector('#field-z1')"),'extension import');
+ passed('Independent catalogs, duty transfer, support A and animation loop');
+}
+async function phases(){
+ await phase08();
+}
 async function main(){
  const info=await start();passed('Windows desktop launch',info);
+ await phases();
+ if(process.env.QA_ONLY){assert.deepEqual(errors,[]);await close();log('PASS');return;}
  await kinematics();
  await go('guide');await snap('01-guide');
  assert.equal(await runJS("document.querySelectorAll('.tool-group a').length"),71);

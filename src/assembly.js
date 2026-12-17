@@ -670,6 +670,8 @@
       '<button class="button" type="button" id="assembly-play">Пуск</button>' +
       '<select class="button" id="assembly-pair" aria-label="Выбор пары"></select>' +
       '<select class="button" id="assembly-shaft" aria-label="Выбор вала"></select></div>' +
+      '<div class="assembly-strip" id="assembly-cycle-bar"><button class="button" type="button" id="assembly-cycle" aria-label="В начало цикла"></button>' +
+      '<input type="range" min="0" max="360" step="0.1" value="0" id="assembly-phase" aria-label="Фаза текущего оборота ведущей шестерни, °"></div>' +
       '<p class="assembly-status" aria-live="polite"></p>' +
       '<div class="assembly-strip"><button type="button" class="button" id="assembly-add">Добавить пару</button>' +
       '<button type="button" class="button" id="assembly-critical">Найти ограничение</button></div>' +
@@ -685,6 +687,7 @@
     const template = get('#assembly-template'), mode = get('#assembly-mode');
     const pair = get('#assembly-pair'), shaft = get('#assembly-shaft');
     const play = get('#assembly-play'), view = get('#assembly-view');
+    const seek = get('#assembly-phase'), reset = get('#assembly-cycle'), cycleBar = get('#assembly-cycle-bar');
     const addPair = get('#assembly-add'), critical = get('#assembly-critical');
     const status = get('.assembly-status');
     const controls = Array.from(host.querySelectorAll('[data-pair-field]'));
@@ -692,6 +695,7 @@
     const signal = new AbortController();
     const listen = (element, event, fun) => element.addEventListener(event, fun, { signal: signal.signal });
     let focus = 0, axis = 1, state = null, hits = [], paths, phase = 0, frame = null, last = 0;
+    let clock, clockPair;
 
     function choose(list, values, value) {
       const key = JSON.stringify(values);
@@ -734,7 +738,10 @@
       else if (view.value === 'shaft') shaftPlot(ctx, width, height, s, active.meshes, p, hits);
       else {
         if (!paths) paths = [p.pinion, p.wheel].map(g => profile(g, p.gearInput.angle * rad));
-        meshPlot(ctx, width, height, p, s, paths, phase * Math.sign(p.rpmIn), hits);
+        seek.value = clock.degrees;
+        if (reset.textContent !== clock.label) reset.textContent = clock.label;
+        // Canvas Y points down, so positive shaft speed is drawn with a minus.
+        meshPlot(ctx, width, height, p, s, paths, -clock.angle * Math.sign(p.rpmIn), hits);
       }
     }
 
@@ -748,7 +755,8 @@
     function animate(now) {
       const step = last ? Math.min(0.06, (now - last) / 1000) : 0;
       last = now;
-      phase += step * (view.value === 'flow' ? 3 : 1.4);
+      if (view.value === 'flow') phase = (phase + step * 3) % tau;
+      else clock.advance(step * 1.4);
       paint();
       frame = requestAnimationFrame(animate);
     }
@@ -778,6 +786,12 @@
       }
       for (const ctrl of controls) ctrl.value = rawRows[focus - 1]?.[ctrl.dataset.pairField] ?? '';
       const { p, s } = selected();
+      cycleBar.hidden = !p || view.value !== 'mesh';
+      if (p && p !== clockPair) {
+        clockPair = p;
+        clock = root.SoftneerGeometry.rotationClock([{ z1: p.z1, z2: p.z2 }]);
+        reset.title = clock.title;
+      }
       const support = s && s.supports.reduce((a, b) => a.force >= b.force ? a : b);
       for (const ctrl of actions) {
         ctrl.disabled = !active || (ctrl.dataset.open === 'bearing' && support.force < 1);
@@ -811,6 +825,8 @@
       render(state);
     }
     listen(pair, 'change', () => pickPair(+pair.value));
+    listen(seek, 'input', () => { stop(); clock.seek(+seek.value); paint(); });
+    listen(reset, 'click', () => { stop(); clock.reset(); paint(); });
     listen(shaft, 'change', () => pickShaft(+shaft.value));
     listen(addPair, 'click', () => {
       let patch;
