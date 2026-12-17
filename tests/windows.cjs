@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'0.8');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'0.9');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -196,6 +196,14 @@ async function phase08(){
 }
 async function phases(){
  await phase08();
+ await station('gearbox/thermal','#thermal-ua');
+ await click('[data-eng=reset]');
+ await edit('#thermal-ua',0.1);
+ assert.ok(await runJS("!!document.querySelector('.eng-result.dc-error')"));
+ await edit('#thermal-ua',22);
+ await click('[data-eng=bearing]');
+ assert.ok(await runJS("!!document.querySelector('.heat-bar')"));
+ await snap('thermal');passed('Thermal convergence and catalog transfer');
 }
 async function main(){
  const info=await start();passed('Windows desktop launch',info);

@@ -1,0 +1,7 @@
+# Смазка и тепловой баланс
+
+Выберите [масло Mobilgear 600 XP](https://www.mobil.com/en/lubricants/for-businesses/industrial/lubricants/product-series/mobilgear-600-xp-series). Вязкость интерполируется по двум точкам 40 и 100 °C в координатах ln ln(ν + 0,7) и ln T (K). Вне интервала выводится предупреждение. Опорная вязкость и отношение κ для каждого режима — [Schaeffler, стр. 41](https://www.schaeffler.com/remotemedien/media/_shared_media/08_media_library/01_publications/schaeffler_2/tpi/downloads_8/tpi_301_de_en.pdf#page=41).
+
+Укажите измеренные потери при опорной частоте и вязкости. Это калибруемая модель, её нельзя применять как нормативную методику потерь. При каждой итерации пересчитываются вязкость, потери, отвод тепла UA·ΔT. Для цикла используется средняя мощность. В расчёте нет тепловой инерции и градиентов температур корпуса. Температуру колец задают отдельно в виде разности.
+
+Снижение зазора по [NTN](https://www.ntnglobal.com/tool/pdf/ecalc_manual_en.pdf#page=50). Оценка Lnm = a₁ aISO L₁₀h доступна только при ручном указании aISO для одного режима. [Коэффициенты надёжности](https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf#page=92). При смене режима, нагрузки или масла обновите коэффициент. Характеристики сталей по [42CrMo4](https://steelnavigator.ovako.com/steel-grades/42crmo4/pdf?variantIDs=50) и [20MnCr5](https://steelnavigator.ovako.com/steel-grades/20mncr5/pdf?variantIDs=641). У этих двух сталей справочные модули упругости и коэффициенты расширения совпадают.

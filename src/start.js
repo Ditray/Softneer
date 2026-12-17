@@ -40,6 +40,7 @@
         </a>
         <div class="quick-parts">${shortcuts.map(([id,title,icon])=>`<a href="#${id}">${mark(icon)}${title}</a>`).join('')}</div>
       </div>
+      <div class="eng-nav">${root.SoftneerStations.pages.filter(p=>p.route.includes('/')&&p.key!=='duty').map(p=>'<a href="#'+p.route+'">'+p.title+'</a>').join('')}</div>
       ${history.length?`<div class="recent"><strong>Недавние</strong>${history.map(id=>`<a href="#${id}">${text(tools[id].nav)}</a>`).join('')}</div>`:''}
       <div class="tool-browser"><div class="filterbar">
         ${tabButtons([['tools','Модули · '+Object.keys(tools).length],['all','Задачи · '+guide.list.length],['cases','Контрольные примеры · '+guide.cases.length]],'tools','guide-tab')}

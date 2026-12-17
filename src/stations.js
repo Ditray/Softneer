@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const pages=[
+    ['gearbox/thermal','thermal','Смазка и тепловой баланс','Расчёт редуктора',root.SoftneerThermal],
     ['bearing','bearingPicker','Подбор подшипника','Ручной расчёт L₁₀',root.SoftneerBearingPicker],
     ['involuteSpline','splinePicker','Эвольвентные шлицы · каталог','Проверка по размерам',root.SoftneerSplinePicker],
     ['spectrum/cycle','duty','Общий цикл нагружения','Спектр и Rainflow',root.SoftneerDuty],
@@ -28,6 +29,7 @@
     document.getElementById('work-status').hidden=true;
     main.innerHTML=`<div class="page station"><header class="station-head"><h1>${title}</h1>
       <a class="button" href="#${standalone(id)}">${manual}</a>
+      ${page.key==='bearingPicker'?'<a class="button" href="#gearbox/thermal">Смазка и нагрев</a>':''}
       ${page.key==='duty'?'':'<a class="button" href="#spectrum/cycle">Общий цикл</a>'}
       </header><div id="station"></div></div>`;
     return api.mount(main.querySelector('#station'),{
