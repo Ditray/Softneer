@@ -193,7 +193,7 @@
       table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #cad7e4;padding:6px;white-space:pre-wrap;overflow-wrap:anywhere}
       tr{break-inside:avoid}th{background:#edf4fa;text-align:left}img{margin-top:16px;max-width:100%;max-height:380px}strong{color:#953d16}
       @media print{@page{size:landscape}body{margin:0}table{font-size:10px}}</style>
-      <p>Softneer 0.9 · ${new Date().toLocaleString('ru-RU')}</p><h1>${name}</h1>
+      <p>Softneer 1.0 · ${new Date().toLocaleString('ru-RU')}</p><h1>${name}</h1>
       <strong>${text(notice)}</strong><h2>Результаты</h2>${dataTable(['Показатель','Значение','Единица'],metrics.map(m=>[m.label,m.value,m.unit||'']))}
       ${drawing}<h2>Исходные данные</h2>${dataTable(['Параметр','Значение','Единица'],rows)}
       ${input.rows?dataTable(tool.rows.labels,input.rows.map(r=>tool.rows.fields.map(f=>r[f.key]))):''}

@@ -55,7 +55,7 @@ async function start(){
  await until(()=>runJS("document.readyState==='complete' && document.querySelectorAll('.nav-link').length>0"),'page ready');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl},null);
  const info=await runJS('({title:document.title,origin:location.origin,userAgent:navigator.userAgent,screen:[innerWidth,innerHeight],version:document.querySelector(".version").textContent})');
- assert.equal(info.version,'0.9');log('WINDOW',JSON.stringify(info));
+ assert.equal(info.version,'1.0');log('WINDOW',JSON.stringify(info));
  return info;
 }
 async function close(){
@@ -204,6 +204,16 @@ async function phases(){
  await click('[data-eng=bearing]');
  assert.ok(await runJS("!!document.querySelector('.heat-bar')"));
  await snap('thermal');passed('Thermal convergence and catalog transfer');
+ await station('helical/design','#gd-run');
+ await click('#gd-reset');
+ const firstVariant=()=>runJS("!!document.querySelector('#gd-results tbody tr[data-variant]') && document.querySelector('#gd-run').textContent!=='Остановить'");
+ await until(firstVariant,'rough sizing');
+ await snap('gear-design');await click('#gd-refine');
+ await until(()=>runJS("document.querySelector('#gd-mode').value==='fine'"),'refinement');
+ await until(firstVariant,'fine sizing');
+ await click('#gd-apply');
+ await until(()=>runJS("location.hash==='#helical'&&!!document.querySelector('#field-z1')"),'design transfer');
+ passed('Rough and fine sizing to helical pair');
 }
 async function main(){
  const info=await start();passed('Windows desktop launch',info);
